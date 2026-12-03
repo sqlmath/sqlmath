@@ -7,6 +7,11 @@
 - sqlite - Add similar error-handling from builtin-sql-function PERCENTILE() into custom-sql-function QUANTILE().
 - none
 
+# v2026.11.29
+- sqlmath - Fix lgbm_* sql-functions segfaulting when lgbm_dlopen() was not called; they error instead.
+- ci - Replace 'shGithubPrCreate', 'shGithubPrCleanup', 'shGithubReleaseCreate' with 'shGithubPrFlow <branch|create|merge|merge_rebase|merge_squash|cleanup|release|publish> <origin|upstream>', each step safe to re-run, and 'shGithubPrFlow all <origin|upstream> <pr|release>' to resume the whole flow unattended.
+- jslint - Allow computed and string-key property-names, 'super.aa' under option this, and member-access on a parenthesized expression '(aa + bb).padEnd(cc)'; require parens on an arrow-function operand 'aa || ((bb) => cc)'.
+
 # v2026.11.1
 - sqlmath - Fix 5th external buffer overwriting binds by raising JSBATON_OFFSET_ALL 256 -> 512, set busy_timeout per connection, and guard a closed db with an error naming db.filename.
 - ci - Automate pull-request open, post-merge cleanup and draft-release save with github-ci waits: 'shGithubPrCreate <origin|upstream> pr|release', 'shGithubPrCleanup', 'shGithubReleaseCreate'.
