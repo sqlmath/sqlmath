@@ -156,6 +156,17 @@ file sqlmath_h - start
     (char *) (baton)->bufv[0].buf, \
     (char *) (baton)->bufv[0].buf);
 
+// This function will, if lgbm_dlopen() was never called, error instead of
+// calling a NULL function-pointer, which segfaults [2026-11-29].
+// return, not goto catch_error: 3 cleanups free through LGBM pointers still
+// NULL [review 2026-11-30]; every site asserts before allocating.
+#define LGBM_ASSERT_DLOPEN() \
+    if (lgbm_library == NULL) { \
+        sqlite3_result_error(context, \
+            "lgbm - library not loaded - call lgbm_dlopen() first", -1); \
+        return; \
+    }
+
 #define LGBM_ASSERT_OK() \
     if (errcode) { \
         sqlite3_result_error(context, LGBM_GetLastError(), -1); \
@@ -1991,6 +2002,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetcreatefromfile_func(
     UNUSED_PARAMETER(argc);
     DatasetHandle out = NULL;
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetCreateFromFile(       //
         (char *) sqlite3_value_text(argv[0]),   // const char *filename,
         (char *) sqlite3_value_text(argv[1]),   // const char *param_data,
@@ -2018,6 +2030,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetcreatefrommat_func(
     UNUSED_PARAMETER(argc);
     DatasetHandle out = NULL;
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetCreateFromMat(        //
         data,                   // const void *data,
         sqlite3_value_int(argv[1]),     // int data_type,
@@ -2043,6 +2056,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetdumptext_func(
 // intended for debugging use only.
     UNUSED_PARAMETER(argc);
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetDumpText(     //
         (DatasetHandle) sqlite3_value_int64(argv[0]),
         (char *) sqlite3_value_text(argv[1]));
@@ -2059,6 +2073,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetfree_func(
 // This function will free space for dataset <handle>.
     UNUSED_PARAMETER(argc);
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetFree( //
         (DatasetHandle) sqlite3_value_int64(argv[0]));
     LGBM_ASSERT_OK();
@@ -2075,6 +2090,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetgetnumdata_func(
     UNUSED_PARAMETER(argc);
     int errcode = 0;
     int result = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetGetNumData(   //
         (DatasetHandle) sqlite3_value_int64(argv[0]), &result);
     LGBM_ASSERT_OK();
@@ -2092,6 +2108,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetgetnumfeature_func(
     UNUSED_PARAMETER(argc);
     int errcode = 0;
     int result = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetGetNumFeature(        //
         (DatasetHandle) sqlite3_value_int64(argv[0]), &result);
     LGBM_ASSERT_OK();
@@ -2108,6 +2125,7 @@ SQLMATH_FUNC static void sql1_lgbm_datasetsavebinary_func(
 // This function will save dataset <handle> to binary file <filename>.
     UNUSED_PARAMETER(argc);
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetSaveBinary(   //
         (DatasetHandle) sqlite3_value_int64(argv[0]),
         (char *) sqlite3_value_text(argv[1]));
@@ -2133,6 +2151,7 @@ SQLMATH_FUNC static void sql1_lgbm_predictforfile_func(
     // booster - init
     BoosterHandle booster = NULL;
     int out_num_iteration = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_BoosterLoadModelFromString(  //
         model_str,              // const char *model_str,
         &out_num_iteration,     // int *out_num_iteration,
@@ -2176,6 +2195,7 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
     BoosterHandle booster = NULL;
     char *model_str = NULL;
     int errcode = 0;
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_BoosterCreate(       //
         train_data,             // const DatasetHandle train_data,
         param_train,            // const char *param_train,
@@ -2293,6 +2313,7 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromfile_func(
     DatasetHandle train_data = NULL;
     const char *file_train = (char *) sqlite3_value_text(argv[3]);
     const char *param_data = (char *) sqlite3_value_text(argv[4]);
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_DatasetCreateFromFile(       //
         file_train,             // const char *filename,
         param_data,             // const char *param_data,
@@ -2684,6 +2705,8 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_step0(
             "lgbm_datasetcreatefromtable - wrong number of arguments", -1);
         return;
     }
+    // Asserted here, before a row is stored, so final0 leaves by nbody == 0.
+    LGBM_ASSERT_DLOPEN();
     DOUBLEWIN_AGGREGATE_CONTEXT(sizeof(AggLgbmDataset) / sizeof(double) + 1);
     if (dblwin->nbody == 0) {
         // dblwin - init ncol
@@ -2795,6 +2818,7 @@ SQLMATH_FUNC static void sql3_lgbm_predictfortable_final(
     // agg - init
     SQLITE3_AGGREGATE_CONTEXT(AggLgbmPredict);
     // agg - cleanup
+    LGBM_ASSERT_DLOPEN();
     errcode = LGBM_BoosterFree(agg->booster);
     LGBM_ASSERT_OK();
     errcode = LGBM_FastConfigFree(agg->fastConfig);
@@ -2837,6 +2861,7 @@ static void sql3_lgbm_predictfortable_step(
                 "lgbm_predictfortable - model_str cannot be NULL", -1);
             return;
         }
+        LGBM_ASSERT_DLOPEN();
         errcode = LGBM_BoosterLoadModelFromString(      //
             // const char *model_str,
             (char *) sqlite3_value_text(argv[0]),       //
