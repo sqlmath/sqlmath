@@ -67,7 +67,7 @@ body {
 </head>
 <body>
 <div class="apidocDiv">
-<h1>API Doc for <a href="https://github.com/sqlmath/sqlmath">sqlmath (v2026.10.30)</a></h1>
+<h1>API Doc for <a href="https://github.com/sqlmath/sqlmath">sqlmath (v2026.11.29)</a></h1>
 <div class="apidocSectionDiv">
     <a href="#apidocTableOfContents1" id="apidocTableOfContents1">
         <h1>Table of Contents</h1>
@@ -244,7 +244,6 @@ function dbNoopAsync<span class="apidocSignatureSpan">(...argList)</span>
 <a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync">20.
 function dbOpenAsync<span class="apidocSignatureSpan">({
     afterFinalization,
-    dbData,
     filename = ":memory:",
     flags,
     threadCount = 1,
@@ -669,21 +668,21 @@ string version
     );
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-            [1, "1"],
-            [0, undefined]
-        ];
-        await Promise.all([
-            (async function () {
-let valActual;
-// test win_sum2-error handling-behavior
-await <span class="apidocCodeKeywordSpan">assertErrorThrownAsync</span>(function () {
-    return dbExecAsync({
-        db,
-        sql: (`
-SELECT WIN_SUM2() FROM (SELECT 1);
-        `)
-    });
-}, "wrong number of arguments");
+    await Promise.all([
+        "'hello'",
+        "123",
+        "1.5",
+        "NULL",
+        "zeroblob(0)"
+    ].map(function (arg) {
+        return <span class="apidocCodeKeywordSpan">assertErrorThrownAsync</span>(function () {
+            return dbExecAsync({
+                db,
+                sql: `SELECT sinefit_extract(${arg}, 0, 'nnn', 0)`
+            });
+        }, "sinefit_extract");
+    }));
+}()),
 ...</pre></li>
 
 <li>
@@ -749,21 +748,21 @@ SELECT WIN_SUM2() FROM (SELECT 1);
     }
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-CREATE TEMP TABLE __tmp1 (val REAL);
-SELECT WIN_SUM1(1) FROM __tmp1;
-                    `)
-                });
-                valActual = valActual.map(function ({val}) {
-                    return val;
-                });
-                <span class="apidocCodeKeywordSpan">assertJsonEqual</span>(valActual, [null]);
-                // test win_sum2-null-case handling-behavior
-                valActual = await dbExecAndReturnLastTable({
-                    db,
-                    sql: (`
-DROP TABLE IF EXISTS __tmp1;
-CREATE TEMP TABLE __tmp1 (val REAL);
-SELECT DOUBLEARRAY_JSONTO(WIN_SUM2(1, 2, 3)) FROM __tmp1;
+                valActual,
+                String("1").replace(npm_config_mode_test_save, "force")
+            );
+            valExpect = await fsReadFileUnlessTest(
+                "test_data_sinefit.csv",
+                "force"
+            );
+            <span class="apidocCodeKeywordSpan">assertJsonEqual</span>(valActual, valExpect);
+        }())
+    ]);
+});
+});
+
+jstestDescribe((
+"test_sqlmathWebworkerInit"
 ...</pre></li>
 
 <li>
@@ -794,14 +793,14 @@ jstestDescribe((
 ), function test_assertXxx() {
 jstestIt((
     "test assertXxx handling-behavior"
-), function () {
-    assertErrorThrownAsync(function () {
+), async function () {
+    await assertErrorThrownAsync(function () {
         <span class="apidocCodeKeywordSpan">assertNumericalEqual</span>(0, 0);
     }, "value cannot be 0 or falsy");
-    assertErrorThrownAsync(function () {
+    await assertErrorThrownAsync(function () {
         assertNumericalEqual(1, 2);
     }, "1 != 2");
-    assertErrorThrownAsync(function () {
+    await assertErrorThrownAsync(function () {
         assertNumericalEqual(1, 2, "aa");
     }, "aa");
 ...</pre></li>
@@ -826,21 +825,21 @@ jstestIt((
     }
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-            db,
-            sql: (`
-SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
-            `)
-        })
-    ).result;
-} catch (ignore) {
-    <span class="apidocCodeKeywordSpan">assertOrThrow</span>(valExpect === "error", JSON.stringify({
-        ii,
-        valActual,
-        valExpect,
-        valIn
-    }, undefined, 4));
-    return;
-}
+            WINDOW __w AS (ORDER BY id ASC ${sqlFrame})
+    )
+    WINDOW __w AS (ORDER BY id ASC ${sqlFrame})
+);
+                `)
+            });
+            assertJsonEqual(valActual[0].nn, 200, sqlFrame);
+            <span class="apidocCodeKeywordSpan">assertOrThrow</span>(valActual[0].diff &lt; 1e-9, valActual);
+        })),
+        // test win_quantilex-aggregate-normal handling-behavior
+        test_win_quantilex_aggregate({
+            quantile: 0,
+            valExpect: [
+                0.0000, 0.0000, 0.0000, 0.0000,
+                0.0000, 0.0000, 0.0000, 0.0000,
 ...</pre></li>
 
 <li>
@@ -981,22 +980,6 @@ jstestIt((
     # node "${binNodegyp}" build --release --loglevel=verbose
     mv build/Release/binding.node "${cModulePath}"
     mv build/Release/shell "${SQLMATH_EXE}"
-    # ugly-hack - win32-sqlite-shell doesn't like nodejs-builtin-zlib,
-    #             so link with external-zlib.
-    if (uname | grep -q "MING\\|MSYS")
-    then
-        rm -f ${SQLMATH_EXE}
-        python setup.py exe_link \
-            ./build/Release/SRC_SQLITE_BASE.lib \
-            ./build/Release/SRC_SQLMATH_BASE.lib \
-            ./build/Release/obj/shell/sqlmath_external_sqlite.obj \
-            ./zlib.v1.3.1.vcpkg.x64-windows-static.lib \
-            \
-            -ltcg \
-            -nologo \
-            -out:${SQLMATH_EXE} \
-            -subsystem:console
-    fi
 )
             `)
         ],
@@ -1296,21 +1279,21 @@ FROM (
     return result;
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-        db,
-        sql: (`
-SELECT WIN_SUM2() FROM (SELECT 1);
-        `)
-    });
-}, "wrong number of arguments");
-// test win_sum1-null-case handling-behavior
-valActual = await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastTable</span>({
-    db,
-    sql: (`
-DROP TABLE IF EXISTS __tmp1;
-CREATE TEMP TABLE __tmp1 (val REAL);
-SELECT WIN_SUM1(1) FROM __tmp1;
-    `)
-});
+                    elem = elem.split(" ");
+                    return {
+                        date: elem[0],
+                        ii,
+                        priceClose: Number(elem[1])
+                    };
+                });
+                valActual = await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastTable</span>({
+                    bindList: {
+                        testDataSpx
+                    },
+                    db,
+                    sql: (`
+DROP TABLE IF EXISTS __sinefit_csv;
+CREATE TEMP TABLE __sinefit_csv AS
 ...</pre></li>
 
 <li>
@@ -1566,9 +1549,7 @@ jstestIt((
                 filename,
                 // 2. const int isSave
                 modeSave,
-                // 3. undefined
-                undefined,
-                // 4. dbData - same position as dbOpenAsync
+                // 3. wasm-only - arraybuffer of raw sqlite-database
                 dbData
             ],
             "modeDbFile"
@@ -1691,7 +1672,7 @@ assertJsonEqual(
     let baton;
     let valActual;
     if (valExpect === Error) {
-        assertErrorThrownAsync(function () {
+        await assertErrorThrownAsync(function () {
             return <span class="apidocCodeKeywordSpan">dbNoopAsync</span>(undefined, valIn, undefined);
         }, "invalid arg|integer");
         return;
@@ -1707,7 +1688,6 @@ assertJsonEqual(
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync">
     function dbOpenAsync<span class="apidocSignatureSpan">({
     afterFinalization,
-    dbData,
     filename = ":memory:",
     flags,
     threadCount = 1,
@@ -1718,7 +1698,6 @@ assertJsonEqual(
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">async function dbOpenAsync({
     afterFinalization,
-    dbData,
     filename = ":memory:",
     flags,
     threadCount = 1,
@@ -1736,10 +1715,6 @@ assertJsonEqual(
     let connPool;
     let db = {busy: 0, filename, ii: 0};
     assertOrThrow(typeof filename === "string", `invalid filename ${filename}`);
-    assertOrThrow(
-        !dbData || isExternalBuffer(dbData),
-        "dbData must be ArrayBuffer"
-    );
     connPool = await Promise.all(Array.from(new Array(
         threadCount
     ), async function () {
@@ -1754,10 +1729,8 @@ assertJsonEqual(
                 flags ?? (
                     SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI
                 ),
-                // 3. const char *zVfs        Name of VFS module to use
-                undefined,
-                // 4. wasm-only - arraybuffer of raw sqlite-database
-                dbData
+                // 3. int timeoutBusy
+                timeoutBusy
             ]
         );
         ptr = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
@@ -1766,18 +1739,22 @@ assertJsonEqual(
     }));
     db.connPool = connPool;
     if (!IS_BROWSER &amp;&amp; !DB_STATE.init) {
+        // LGBM_DLOPEN
+        let libLgbm = `lib_lightgbm_${libPlatformArchExt()}`;
         DB_STATE.init = true;
-        await Promise.all([
-            // PRAGMA busy_timeout
-            dbExecAsync({
+        libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
+        await moduleFs.promises.access(libLgbm).then(async function () {
+            await dbExecAsync({
                 db,
                 sql: (`
-PRAGMA busy_timeout = ${timeoutBusy};
+SELECT LGBM_DLOPEN('${libLgbm}');
                 `)
-            }),
-            // LGBM...
-}
-</pre></li>
+            });
+            DB_STATE.lgbm = true;
+        }).catch(noop);
+    }
+    return db;
+}</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
 # Platform Notes
 
@@ -1938,7 +1915,7 @@ FROM __lgbm_state;
 <span class="apidocCodeKeywordSpan">debugInline</span>(); // coverage-hack
 
 const JSBATON_ARGC = 8; //jslint-ignore-line
-const JSBATON_OFFSET_ALL = 256;
+const JSBATON_OFFSET_ALL = 512;
 const JSBATON_OFFSET_ARGV = 128;
 const JSBATON_OFFSET_BUFV = 192;
 // const JSBATON_OFFSET_ERRMSG = 48;
@@ -2174,21 +2151,21 @@ assertJsonEqual(valActual, valExpect, {
     return `${libPlatform}_${libArch}.${libExt}`;
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-    db,
-    sql: (`
-PRAGMA busy_timeout = ${timeoutBusy};
-    `)
-}),
-// LGBM_DLOPEN
-(async function () {
-    let libLgbm = `lib_lightgbm_${<span class="apidocCodeKeywordSpan">libPlatformArchExt</span>()}`;
-    libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
-    await moduleFs.promises.access(
-        libLgbm
-    ).then(async function () {
-        await dbExecAsync({
-            db,
-            sql: (`
+        ptr = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
+        dbFinalizationRegistry.register(db, {afterFinalization, ptr});
+        return ptr;
+    }));
+    db.connPool = connPool;
+    if (!IS_BROWSER &amp;&amp; !DB_STATE.init) {
+        // LGBM_DLOPEN
+        let libLgbm = `lib_lightgbm_${<span class="apidocCodeKeywordSpan">libPlatformArchExt</span>()}`;
+        DB_STATE.init = true;
+        libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
+        await moduleFs.promises.access(libLgbm).then(async function () {
+            await dbExecAsync({
+                db,
+                sql: (`
+SELECT LGBM_DLOPEN('${libLgbm}');
 ...</pre></li>
 
 <li>
@@ -2219,7 +2196,7 @@ PRAGMA busy_timeout = ${timeoutBusy};
 });
 
 jstestDescribe((
-"test_sqlite"
+"test_childProcessSpawn2"
 ...</pre></li>
 
 <li>
@@ -2355,13 +2332,13 @@ async function sqlmathInit() {
     }
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
+jstestDescribe((
+    "test_sqlmathWebworkerInit"
 ), function test_sqlmathWebworkerInit() {
     jstestIt((
         "test sqlmathWebworkerInit handling-behavior"
     ), async function () {
-        let db = await dbOpenAsync({
-            dbData: new ArrayBuffer()
-        });
+        let db = await dbOpenAsync({});
         <span class="apidocCodeKeywordSpan">sqlmathWebworkerInit</span>({
             db,
             modeTest: true
@@ -2465,8 +2442,8 @@ jstestDescribe((
 });
 
 jstestDescribe((
-"test_sqlite"
-), function test_sqlite() {
+"test_childProcessSpawn2"
+), function test_childProcessSpawn2() {
 jstestIt((
 ...</pre></li>
 
