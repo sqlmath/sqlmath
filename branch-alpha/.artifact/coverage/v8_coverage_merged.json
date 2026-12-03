@@ -426,7 +426,7 @@
        "startOffset": 24635
       },
       {
-       "count": 318,
+       "count": 321,
        "endOffset": 25028,
        "startOffset": 24936
       },
@@ -874,12 +874,12 @@
      "functionName": "",
      "ranges": [
       {
-       "count": 1140,
+       "count": 1301,
        "endOffset": 34007,
        "startOffset": 33905
       },
       {
-       "count": 414,
+       "count": 388,
        "endOffset": 33999,
        "startOffset": 33975
       }

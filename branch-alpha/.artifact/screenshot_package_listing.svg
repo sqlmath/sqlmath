@@ -11,7 +11,7 @@
     textLength="768"
     x="10"
     y="32"
-> 0.  755  2026-12-02T23:43:04Z  16740 KB  sha256    .                                            </tspan>
+> 0.  755  2026-12-03T01:39:36Z  16740 KB  sha256    .                                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -35,7 +35,7 @@
     textLength="768"
     x="10"
     y="120"
-> 4.  644  2026-12-02T23:43:04Z      3 KB  4cf9c66d  .github/workflows/publish.yml                </tspan>
+> 4.  644  2026-12-03T01:39:36Z      3 KB  4cf9c66d  .github/workflows/publish.yml                </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -59,7 +59,7 @@
     textLength="768"
     x="10"
     y="208"
-> 8.  644  2026-12-02T23:43:04Z     40 KB  a172a64b  CHANGELOG.md                                 </tspan>
+> 8.  644  2026-12-03T01:39:36Z     40 KB  a172a64b  CHANGELOG.md                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -77,13 +77,13 @@
     textLength="768"
     x="10"
     y="274"
->11.  644  2026-12-02T23:43:04Z     22 KB  6b78d959  PKG-INFO                                     </tspan>
+>11.  644  2026-12-03T01:39:36Z     22 KB  6b78d959  PKG-INFO                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="296"
->12.  644  2026-12-02T23:43:04Z     21 KB  da679f7e  README.md                                    </tspan>
+>12.  644  2026-12-03T01:39:36Z     21 KB  da679f7e  README.md                                    </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -149,13 +149,13 @@
     textLength="768"
     x="10"
     y="538"
->23.  644  2026-12-02T23:43:04Z    416 KB  c2363df9  jslint.mjs                                   </tspan>
+>23.  644  2026-12-03T01:39:36Z    416 KB  c2363df9  jslint.mjs                                   </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="560"
->24.  644  2026-12-02T23:43:04Z    155 KB  14b3d1ce  jslint_ci.sh                                 </tspan>
+>24.  644  2026-12-03T01:39:36Z    155 KB  14b3d1ce  jslint_ci.sh                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -173,37 +173,37 @@
     textLength="768"
     x="10"
     y="626"
->27.  644  2026-12-02T23:43:04Z      1 KB  d204ead4  package.json                                 </tspan>
+>27.  644  2026-12-03T01:39:36Z      1 KB  d204ead4  package.json                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="648"
->28.  644  2026-12-02T23:43:04Z      2 KB  ae5748af  pyproject.toml                               </tspan>
+>28.  644  2026-12-03T01:39:36Z      2 KB  ae5748af  pyproject.toml                               </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="670"
->29.  644  2026-12-02T23:43:04Z     20 KB  084e0dc2  setup.py                                     </tspan>
+>29.  644  2026-12-03T01:39:36Z     20 KB  084e0dc2  setup.py                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="692"
->30.  644  2026-12-02T23:43:04Z     58 KB  bc321b74  sqlmath.mjs                                  </tspan>
+>30.  644  2026-12-03T01:39:36Z     58 KB  bc321b74  sqlmath.mjs                                  </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="714"
->31.  644  2026-12-02T23:43:04Z     27 KB  fb3b5fbb  sqlmath/__init__.py                          </tspan>
+>31.  644  2026-12-03T01:39:36Z     27 KB  fb3b5fbb  sqlmath/__init__.py                          </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="736"
->32.  644  2026-12-02T23:43:04Z    154 KB  35d0ccdd  sqlmath_base.c                               </tspan>
+>32.  644  2026-12-03T01:39:36Z    154 KB  35d0ccdd  sqlmath_base.c                               </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
