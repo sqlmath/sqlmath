@@ -1,0 +1,4132 @@
+{
+ "result": [
+  {
+   "scriptId": "0",
+   "url": "sqlmath.mjs",
+   "functions": [
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 59209,
+       "startOffset": 0
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 1789,
+       "startOffset": 1385
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "debug",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 1769,
+       "startOffset": 1434
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "assertErrorThrownAsync",
+     "ranges": [
+      {
+       "count": 111,
+       "endOffset": 6098,
+       "startOffset": 5724
+      },
+      {
+       "count": 1,
+       "endOffset": 5907,
+       "startOffset": 5900
+      },
+      {
+       "count": 110,
+       "endOffset": 5957,
+       "startOffset": 5907
+      },
+      {
+       "count": 108,
+       "endOffset": 6076,
+       "startOffset": 6037
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "assertInt64",
+     "ranges": [
+      {
+       "count": 13833,
+       "endOffset": 6514,
+       "startOffset": 6100
+      },
+      {
+       "count": 13826,
+       "endOffset": 6321,
+       "startOffset": 6285
+      },
+      {
+       "count": 14,
+       "endOffset": 6512,
+       "startOffset": 6329
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "assertJsonEqual",
+     "ranges": [
+      {
+       "count": 3438,
+       "endOffset": 7092,
+       "startOffset": 6516
+      },
+      {
+       "count": 3,
+       "endOffset": 7090,
+       "startOffset": 6803
+      },
+      {
+       "count": 1,
+       "endOffset": 6962,
+       "startOffset": 6945
+      },
+      {
+       "count": 2,
+       "endOffset": 7059,
+       "startOffset": 6979
+      },
+      {
+       "count": 1,
+       "endOffset": 7038,
+       "startOffset": 7005
+      },
+      {
+       "count": 1,
+       "endOffset": 7059,
+       "startOffset": 7055
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "assertNumericalEqual",
+     "ranges": [
+      {
+       "count": 4,
+       "endOffset": 7532,
+       "startOffset": 7094
+      },
+      {
+       "count": 2,
+       "endOffset": 7530,
+       "startOffset": 7329
+      },
+      {
+       "count": 1,
+       "endOffset": 7478,
+       "startOffset": 7461
+      },
+      {
+       "count": 1,
+       "endOffset": 7499,
+       "startOffset": 7495
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "assertOrThrow",
+     "ranges": [
+      {
+       "count": 50510,
+       "endOffset": 7832,
+       "startOffset": 7534
+      },
+      {
+       "count": 95,
+       "endOffset": 7830,
+       "startOffset": 7664
+      },
+      {
+       "count": 14,
+       "endOffset": 7791,
+       "startOffset": 7748
+      },
+      {
+       "count": 81,
+       "endOffset": 7813,
+       "startOffset": 7804
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "childProcessSpawn2",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 10378,
+       "startOffset": 7834
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 10374,
+       "startOffset": 7984
+      },
+      {
+       "count": 1,
+       "endOffset": 8322,
+       "startOffset": 8196
+      },
+      {
+       "count": 1,
+       "endOffset": 8588,
+       "startOffset": 8580
+      },
+      {
+       "count": 14,
+       "endOffset": 8623,
+       "startOffset": 8613
+      },
+      {
+       "count": 1,
+       "endOffset": 8737,
+       "startOffset": 8729
+      },
+      {
+       "count": 14,
+       "endOffset": 8772,
+       "startOffset": 8762
+      },
+      {
+       "count": 1,
+       "endOffset": 9583,
+       "startOffset": 8864
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 3,
+       "endOffset": 9571,
+       "startOffset": 8958
+      },
+      {
+       "count": 1,
+       "endOffset": 9057,
+       "startOffset": 9010
+      },
+      {
+       "count": 2,
+       "endOffset": 9570,
+       "startOffset": 9057
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 9555,
+       "startOffset": 9090
+      },
+      {
+       "count": 1,
+       "endOffset": 9365,
+       "startOffset": 9266
+      },
+      {
+       "count": 1,
+       "endOffset": 9489,
+       "startOffset": 9390
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 10366,
+       "startOffset": 9609
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 10275,
+       "startOffset": 10045
+      },
+      {
+       "count": 2,
+       "endOffset": 10201,
+       "startOffset": 10159
+      },
+      {
+       "count": 28,
+       "endOffset": 10242,
+       "startOffset": 10222
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "ciBuildExt",
+     "ranges": [
+      {
+       "count": 7,
+       "endOffset": 11512,
+       "startOffset": 10380
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "ciBuildExt1NodejsConfigure",
+     "ranges": [
+      {
+       "count": 7,
+       "endOffset": 15835,
+       "startOffset": 11514
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "csvFromListofList",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 16837,
+       "startOffset": 15837
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "csvToListofList",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 22120,
+       "startOffset": 16839
+      },
+      {
+       "count": 46,
+       "endOffset": 21939,
+       "startOffset": 19628
+      },
+      {
+       "count": 6,
+       "endOffset": 20073,
+       "startOffset": 19681
+      },
+      {
+       "count": 40,
+       "endOffset": 20151,
+       "startOffset": 20073
+      },
+      {
+       "count": 12,
+       "endOffset": 20520,
+       "startOffset": 20151
+      },
+      {
+       "count": 28,
+       "endOffset": 21933,
+       "startOffset": 20520
+      },
+      {
+       "count": 2,
+       "endOffset": 21086,
+       "startOffset": 20537
+      },
+      {
+       "count": 1,
+       "endOffset": 21076,
+       "startOffset": 20787
+      },
+      {
+       "count": 26,
+       "endOffset": 21933,
+       "startOffset": 21086
+      },
+      {
+       "count": 15,
+       "endOffset": 21560,
+       "startOffset": 21114
+      },
+      {
+       "count": 11,
+       "endOffset": 21933,
+       "startOffset": 21560
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbCallAsync",
+     "ranges": [
+      {
+       "count": 3864,
+       "endOffset": 29259,
+       "startOffset": 22122
+      },
+      {
+       "count": 1999,
+       "endOffset": 22533,
+       "startOffset": 22509
+      },
+      {
+       "count": 1880,
+       "endOffset": 25058,
+       "startOffset": 22535
+      },
+      {
+       "count": 1865,
+       "endOffset": 24120,
+       "startOffset": 23003
+      },
+      {
+       "count": 302,
+       "endOffset": 23947,
+       "startOffset": 23826
+      },
+      {
+       "count": 1865,
+       "endOffset": 25042,
+       "startOffset": 24635
+      },
+      {
+       "count": 318,
+       "endOffset": 25028,
+       "startOffset": 24936
+      },
+      {
+       "count": 1984,
+       "endOffset": 25356,
+       "startOffset": 25058
+      },
+      {
+       "count": 6180,
+       "endOffset": 25389,
+       "startOffset": 25356
+      },
+      {
+       "count": 1984,
+       "endOffset": 27557,
+       "startOffset": 25389
+      },
+      {
+       "count": 1959,
+       "endOffset": 27725,
+       "startOffset": 27557
+      },
+      {
+       "count": 1879,
+       "endOffset": 27725,
+       "startOffset": 27635
+      },
+      {
+       "count": 2,
+       "endOffset": 28691,
+       "startOffset": 27725
+      },
+      {
+       "count": 1,
+       "endOffset": 28866,
+       "startOffset": 28693
+      },
+      {
+       "count": 2,
+       "endOffset": 29013,
+       "startOffset": 28866
+      },
+      {
+       "count": 80,
+       "endOffset": 29257,
+       "startOffset": 29013
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 15734,
+       "endOffset": 27065,
+       "startOffset": 25453
+      },
+      {
+       "count": 15733,
+       "endOffset": 25521,
+       "startOffset": 25501
+      },
+      {
+       "count": 136,
+       "endOffset": 25555,
+       "startOffset": 25523
+      },
+      {
+       "count": 7974,
+       "endOffset": 25608,
+       "startOffset": 25594
+      },
+      {
+       "count": 9842,
+       "endOffset": 25632,
+       "startOffset": 25617
+      },
+      {
+       "count": 13801,
+       "endOffset": 26356,
+       "startOffset": 25641
+      },
+      {
+       "count": 13794,
+       "endOffset": 25873,
+       "startOffset": 25820
+      },
+      {
+       "count": 12,
+       "endOffset": 25942,
+       "startOffset": 25896
+      },
+      {
+       "count": 1920,
+       "endOffset": 26660,
+       "startOffset": 26413
+      },
+      {
+       "count": 2,
+       "endOffset": 26539,
+       "startOffset": 26534
+      },
+      {
+       "count": 1918,
+       "endOffset": 26624,
+       "startOffset": 26608
+      },
+      {
+       "count": 13,
+       "endOffset": 26731,
+       "startOffset": 26670
+      },
+      {
+       "count": 5,
+       "endOffset": 26754,
+       "startOffset": 26731
+      },
+      {
+       "count": 2,
+       "endOffset": 26984,
+       "startOffset": 26949
+      },
+      {
+       "count": 11,
+       "endOffset": 27064,
+       "startOffset": 26984
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 17649,
+       "endOffset": 27231,
+       "startOffset": 27131
+      },
+      {
+       "count": 1961,
+       "endOffset": 27218,
+       "startOffset": 27195
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "result",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 28474,
+       "startOffset": 28402
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbCloseAsync",
+     "ranges": [
+      {
+       "count": 3,
+       "endOffset": 29841,
+       "startOffset": 29261
+      },
+      {
+       "count": 1,
+       "endOffset": 29840,
+       "startOffset": 29839
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 29836,
+       "startOffset": 29607
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecAndReturnLastBlob",
+     "ranges": [
+      {
+       "count": 58,
+       "endOffset": 30090,
+       "startOffset": 29843
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecAndReturnLastRow",
+     "ranges": [
+      {
+       "count": 123,
+       "endOffset": 30380,
+       "startOffset": 30092
+      },
+      {
+       "count": 109,
+       "endOffset": 30307,
+       "startOffset": 30267
+      },
+      {
+       "count": 1,
+       "endOffset": 30312,
+       "startOffset": 30307
+      },
+      {
+       "count": 1,
+       "endOffset": 30358,
+       "startOffset": 30353
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecAndReturnLastTable",
+     "ranges": [
+      {
+       "count": 54,
+       "endOffset": 30626,
+       "startOffset": 30382
+      },
+      {
+       "count": 3,
+       "endOffset": 30604,
+       "startOffset": 30599
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecAndReturnLastValue",
+     "ranges": [
+      {
+       "count": 1158,
+       "endOffset": 30838,
+       "startOffset": 30628
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecAsync",
+     "ranges": [
+      {
+       "count": 1878,
+       "endOffset": 33355,
+       "startOffset": 30840
+      },
+      {
+       "count": 1,
+       "endOffset": 31198,
+       "startOffset": 31175
+      },
+      {
+       "count": 1877,
+       "endOffset": 31218,
+       "startOffset": 31198
+      },
+      {
+       "count": 1212,
+       "endOffset": 31549,
+       "startOffset": 31218
+      },
+      {
+       "count": 665,
+       "endOffset": 31791,
+       "startOffset": 31549
+      },
+      {
+       "count": 1865,
+       "endOffset": 32070,
+       "startOffset": 31791
+      },
+      {
+       "count": 1212,
+       "endOffset": 32100,
+       "startOffset": 32070
+      },
+      {
+       "count": 653,
+       "endOffset": 32134,
+       "startOffset": 32117
+      },
+      {
+       "count": 56,
+       "endOffset": 32336,
+       "startOffset": 32306
+      },
+      {
+       "count": 1809,
+       "endOffset": 32451,
+       "startOffset": 32353
+      },
+      {
+       "count": 1210,
+       "endOffset": 32431,
+       "startOffset": 32400
+      },
+      {
+       "count": 599,
+       "endOffset": 32451,
+       "startOffset": 32448
+      },
+      {
+       "count": 1785,
+       "endOffset": 32801,
+       "startOffset": 32504
+      },
+      {
+       "count": 1731,
+       "endOffset": 32737,
+       "startOffset": 32707
+      },
+      {
+       "count": 54,
+       "endOffset": 32820,
+       "startOffset": 32801
+      },
+      {
+       "count": 110,
+       "endOffset": 32856,
+       "startOffset": 32825
+      },
+      {
+       "count": 1210,
+       "endOffset": 32878,
+       "startOffset": 32861
+      },
+      {
+       "count": 1377,
+       "endOffset": 32957,
+       "startOffset": 32883
+      },
+      {
+       "count": 298,
+       "endOffset": 33328,
+       "startOffset": 32962
+      },
+      {
+       "count": 1785,
+       "endOffset": 33354,
+       "startOffset": 33334
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1324,
+       "endOffset": 31541,
+       "startOffset": 31261
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 533,
+       "endOffset": 31783,
+       "startOffset": 31582
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 244,
+       "endOffset": 33326,
+       "startOffset": 33021
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 13460,
+       "endOffset": 33314,
+       "startOffset": 33110
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 42905,
+       "endOffset": 33269,
+       "startOffset": 33190
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbExecProfile",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 34528,
+       "startOffset": 33357
+      },
+      {
+       "count": 1,
+       "endOffset": 33560,
+       "startOffset": 33536
+      },
+      {
+       "count": 1,
+       "endOffset": 34527,
+       "startOffset": 33562
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 33814,
+       "startOffset": 33682
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1140,
+       "endOffset": 34007,
+       "startOffset": 33905
+      },
+      {
+       "count": 414,
+       "endOffset": 33999,
+       "startOffset": 33975
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 20,
+       "endOffset": 34388,
+       "startOffset": 34050
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbFileLoadAsync",
+     "ranges": [
+      {
+       "count": 17,
+       "endOffset": 35981,
+       "startOffset": 34530
+      },
+      {
+       "count": 1,
+       "endOffset": 35209,
+       "startOffset": 35186
+      },
+      {
+       "count": 16,
+       "endOffset": 35230,
+       "startOffset": 35209
+      },
+      {
+       "count": 1,
+       "endOffset": 35272,
+       "startOffset": 35230
+      },
+      {
+       "count": 16,
+       "endOffset": 35329,
+       "startOffset": 35272
+      },
+      {
+       "count": 15,
+       "endOffset": 35340,
+       "startOffset": 35329
+      },
+      {
+       "count": 15,
+       "endOffset": 35515,
+       "startOffset": 35504
+      },
+      {
+       "count": 13,
+       "endOffset": 35911,
+       "startOffset": 35517
+      },
+      {
+       "count": 2,
+       "endOffset": 35953,
+       "startOffset": 35911
+      },
+      {
+       "count": 15,
+       "endOffset": 35980,
+       "startOffset": 35953
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "_dbFileLoad",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 35167,
+       "startOffset": 34705
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbFileSaveAsync",
+     "ranges": [
+      {
+       "count": 14,
+       "endOffset": 36245,
+       "startOffset": 35983
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbNoopAsync",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 36436,
+       "startOffset": 36247
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbOpenAsync",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 38405,
+       "startOffset": 36438
+      },
+      {
+       "count": 1,
+       "endOffset": 38388,
+       "startOffset": 37927
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 37856,
+       "startOffset": 37122
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 38368,
+       "startOffset": 38160
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbTableImportAsync",
+     "ranges": [
+      {
+       "count": 53,
+       "endOffset": 41724,
+       "startOffset": 38407
+      },
+      {
+       "count": 42,
+       "endOffset": 38759,
+       "startOffset": 38681
+      },
+      {
+       "count": 6,
+       "endOffset": 38884,
+       "startOffset": 38784
+      },
+      {
+       "count": 43,
+       "endOffset": 39055,
+       "startOffset": 38889
+      },
+      {
+       "count": 4,
+       "endOffset": 39128,
+       "startOffset": 39080
+      },
+      {
+       "count": 1,
+       "endOffset": 39215,
+       "startOffset": 39186
+      },
+      {
+       "count": 1,
+       "endOffset": 39474,
+       "startOffset": 39282
+      },
+      {
+       "count": 42,
+       "endOffset": 39570,
+       "startOffset": 39518
+      },
+      {
+       "count": 42,
+       "endOffset": 39702,
+       "startOffset": 39572
+      },
+      {
+       "count": 1,
+       "endOffset": 39836,
+       "startOffset": 39770
+      },
+      {
+       "count": 2,
+       "endOffset": 40262,
+       "startOffset": 39873
+      },
+      {
+       "count": 1,
+       "endOffset": 40493,
+       "startOffset": 40355
+      },
+      {
+       "count": 5,
+       "endOffset": 41416,
+       "startOffset": 41357
+      },
+      {
+       "count": 48,
+       "endOffset": 41704,
+       "startOffset": 41429
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 99001,
+       "endOffset": 39038,
+       "startOffset": 38967
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 39466,
+       "startOffset": 39354
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 714,
+       "endOffset": 39693,
+       "startOffset": 39625
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 3,
+       "endOffset": 40033,
+       "startOffset": 39954
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 3,
+       "endOffset": 40220,
+       "startOffset": 40097
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 40208,
+       "startOffset": 40145
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 40485,
+       "startOffset": 40415
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 736,
+       "endOffset": 41147,
+       "startOffset": 40566
+      },
+      {
+       "count": 739,
+       "endOffset": 41141,
+       "startOffset": 40812
+      },
+      {
+       "count": 736,
+       "endOffset": 40924,
+       "startOffset": 40915
+      },
+      {
+       "count": 3,
+       "endOffset": 40968,
+       "startOffset": 40941
+      },
+      {
+       "count": 736,
+       "endOffset": 41131,
+       "startOffset": 41034
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 728,
+       "endOffset": 41632,
+       "startOffset": 41518
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "fsCopyFileUnlessTest",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 42004,
+       "startOffset": 41726
+      },
+      {
+       "count": 1,
+       "endOffset": 42003,
+       "startOffset": 41917
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "fsExistsUnlessTest",
+     "ranges": [
+      {
+       "count": 10,
+       "endOffset": 42378,
+       "startOffset": 42006
+      },
+      {
+       "count": 8,
+       "endOffset": 42214,
+       "startOffset": 42185
+      },
+      {
+       "count": 2,
+       "endOffset": 42304,
+       "startOffset": 42214
+      },
+      {
+       "count": 1,
+       "endOffset": 42376,
+       "startOffset": 42304
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "fsReadFileUnlessTest",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 42725,
+       "startOffset": 42380
+      },
+      {
+       "count": 1,
+       "endOffset": 42611,
+       "startOffset": 42576
+      },
+      {
+       "count": 14,
+       "endOffset": 42716,
+       "startOffset": 42611
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "fsWriteFileUnlessTest",
+     "ranges": [
+      {
+       "count": 10,
+       "endOffset": 42992,
+       "startOffset": 42727
+      },
+      {
+       "count": 9,
+       "endOffset": 42939,
+       "startOffset": 42916
+      },
+      {
+       "count": 1,
+       "endOffset": 42991,
+       "startOffset": 42939
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "isExternalBuffer",
+     "ranges": [
+      {
+       "count": 29,
+       "endOffset": 43134,
+       "startOffset": 42994
+      },
+      {
+       "count": 15,
+       "endOffset": 43131,
+       "startOffset": 43097
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "jsbatonCreate",
+     "ranges": [
+      {
+       "count": 1997,
+       "endOffset": 43579,
+       "startOffset": 43136
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "jsbatonGetInt64",
+     "ranges": [
+      {
+       "count": 24,
+       "endOffset": 43757,
+       "startOffset": 43581
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "jsbatonGetString",
+     "ranges": [
+      {
+       "count": 9,
+       "endOffset": 44156,
+       "startOffset": 43759
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "jsbatonSetValue",
+     "ranges": [
+      {
+       "count": 5101,
+       "endOffset": 50362,
+       "startOffset": 44158
+      },
+      {
+       "count": 5077,
+       "endOffset": 45198,
+       "startOffset": 45185
+      },
+      {
+       "count": 30,
+       "endOffset": 45227,
+       "startOffset": 45200
+      },
+      {
+       "count": 4720,
+       "endOffset": 45281,
+       "startOffset": 45261
+      },
+      {
+       "count": 381,
+       "endOffset": 45310,
+       "startOffset": 45290
+      },
+      {
+       "count": 24,
+       "endOffset": 45359,
+       "startOffset": 45343
+      },
+      {
+       "count": 30,
+       "endOffset": 45402,
+       "startOffset": 45385
+      },
+      {
+       "count": 250,
+       "endOffset": 45647,
+       "startOffset": 45427
+      },
+      {
+       "count": 12,
+       "endOffset": 45570,
+       "startOffset": 45475
+      },
+      {
+       "count": 238,
+       "endOffset": 45647,
+       "startOffset": 45570
+      },
+      {
+       "count": 98,
+       "endOffset": 45736,
+       "startOffset": 45720
+      },
+      {
+       "count": 98,
+       "endOffset": 45777,
+       "startOffset": 45761
+      },
+      {
+       "count": 105,
+       "endOffset": 45824,
+       "startOffset": 45805
+      },
+      {
+       "count": 119,
+       "endOffset": 45869,
+       "startOffset": 45851
+      },
+      {
+       "count": 125,
+       "endOffset": 46032,
+       "startOffset": 45894
+      },
+      {
+       "count": 26,
+       "endOffset": 46147,
+       "startOffset": 46057
+      },
+      {
+       "count": 42,
+       "endOffset": 46263,
+       "startOffset": 46172
+      },
+      {
+       "count": 36,
+       "endOffset": 46383,
+       "startOffset": 46289
+      },
+      {
+       "count": 561,
+       "endOffset": 46497,
+       "startOffset": 46408
+      },
+      {
+       "count": 3962,
+       "endOffset": 46672,
+       "startOffset": 46522
+      },
+      {
+       "count": 99,
+       "endOffset": 47611,
+       "startOffset": 46697
+      },
+      {
+       "count": 12,
+       "endOffset": 47032,
+       "startOffset": 46783
+      },
+      {
+       "count": 87,
+       "endOffset": 47094,
+       "startOffset": 47032
+      },
+      {
+       "count": 59,
+       "endOffset": 47356,
+       "startOffset": 47094
+      },
+      {
+       "count": 12,
+       "endOffset": 47245,
+       "startOffset": 47134
+      },
+      {
+       "count": 47,
+       "endOffset": 47356,
+       "startOffset": 47245
+      },
+      {
+       "count": 28,
+       "endOffset": 47478,
+       "startOffset": 47356
+      },
+      {
+       "count": 6,
+       "endOffset": 47492,
+       "startOffset": 47478
+      },
+      {
+       "count": 22,
+       "endOffset": 47526,
+       "startOffset": 47505
+      },
+      {
+       "count": 2009,
+       "endOffset": 48282,
+       "startOffset": 47875
+      },
+      {
+       "count": 47,
+       "endOffset": 48488,
+       "startOffset": 48462
+      },
+      {
+       "count": 4037,
+       "endOffset": 49254,
+       "startOffset": 48493
+      },
+      {
+       "count": 1920,
+       "endOffset": 48682,
+       "startOffset": 48598
+      },
+      {
+       "count": 12,
+       "endOffset": 50040,
+       "startOffset": 49259
+      },
+      {
+       "count": 561,
+       "endOffset": 50172,
+       "startOffset": 50045
+      },
+      {
+       "count": 42,
+       "endOffset": 50336,
+       "startOffset": 50177
+      },
+      {
+       "count": 5089,
+       "endOffset": 50361,
+       "startOffset": 50342
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "jsonParseArraybuffer",
+     "ranges": [
+      {
+       "count": 1676,
+       "endOffset": 50609,
+       "startOffset": 50364
+      },
+      {
+       "count": 1,
+       "endOffset": 50554,
+       "startOffset": 50523
+      },
+      {
+       "count": 1675,
+       "endOffset": 50572,
+       "startOffset": 50567
+      },
+      {
+       "count": 1,
+       "endOffset": 50600,
+       "startOffset": 50583
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "libPlatformArchExt",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 50942,
+       "startOffset": 50611
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "listOrEmptyList",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 51063,
+       "startOffset": 50944
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "moduleFsInit",
+     "ranges": [
+      {
+       "count": 8,
+       "endOffset": 52265,
+       "startOffset": 51065
+      },
+      {
+       "count": 6,
+       "endOffset": 51285,
+       "startOffset": 51262
+      },
+      {
+       "count": 2,
+       "endOffset": 51382,
+       "startOffset": 51285
+      },
+      {
+       "count": 1,
+       "endOffset": 52264,
+       "startOffset": 51382
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "moduleFsInitResolveList",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 51492,
+       "startOffset": 51411
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "noop",
+     "ranges": [
+      {
+       "count": 210,
+       "endOffset": 52367,
+       "startOffset": 52267
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "objectDeepCopyWithKeysSorted",
+     "ranges": [
+      {
+       "count": 38826,
+       "endOffset": 52941,
+       "startOffset": 52369
+      },
+      {
+       "count": 16924,
+       "endOffset": 52539,
+       "startOffset": 52532
+      },
+      {
+       "count": 24360,
+       "endOffset": 52568,
+       "startOffset": 52541
+      },
+      {
+       "count": 14466,
+       "endOffset": 52653,
+       "startOffset": 52568
+      },
+      {
+       "count": 2144,
+       "endOffset": 52714,
+       "startOffset": 52653
+      },
+      {
+       "count": 12322,
+       "endOffset": 52940,
+       "startOffset": 52714
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 13586,
+       "endOffset": 52918,
+       "startOffset": 52834
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "sqlmathInit",
+     "ranges": [
+      {
+       "count": 3,
+       "endOffset": 55076,
+       "startOffset": 52943
+      },
+      {
+       "count": 1,
+       "endOffset": 53488,
+       "startOffset": 53102
+      },
+      {
+       "count": 1,
+       "endOffset": 53666,
+       "startOffset": 53643
+      },
+      {
+       "count": 2,
+       "endOffset": 55074,
+       "startOffset": 53666
+      },
+      {
+       "count": 1,
+       "endOffset": 54317,
+       "startOffset": 54199
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "dbFinalizationRegistry",
+     "ranges": [
+      {
+       "count": 16,
+       "endOffset": 53487,
+       "startOffset": 53130
+      },
+      {
+       "count": 1,
+       "endOffset": 53481,
+       "startOffset": 53437
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "moduleChildProcessSpawn",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 55067,
+       "startOffset": 54478
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "on",
+     "ranges": [
+      {
+       "count": 17,
+       "endOffset": 54851,
+       "startOffset": 54565
+      },
+      {
+       "count": 2,
+       "endOffset": 54746,
+       "startOffset": 54652
+      },
+      {
+       "count": 15,
+       "endOffset": 54811,
+       "startOffset": 54767
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "sqlmathWebworkerInit",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 56156,
+       "startOffset": 55078
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "Worker",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 55352,
+       "startOffset": 55309
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "sqlWorker.onmessage",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 55511,
+       "startOffset": 55433
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "sqlWorker.postMessage",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 55690,
+       "startOffset": 55565
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 55678,
+       "startOffset": 55606
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "uvthreadpoolsizeGet",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 57068,
+       "startOffset": 56158
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "uvthreadpoolsize",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 56954,
+       "startOffset": 56320
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 56911,
+       "startOffset": 56837
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "waitAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 57353,
+       "startOffset": 57070
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 57349,
+       "startOffset": 57166
+      }
+     ],
+     "isBlockCoverage": true
+    }
+   ]
+  },
+  {
+   "scriptId": "1",
+   "url": "test.mjs",
+   "functions": [
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149915,
+       "startOffset": 0
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_apidoc",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 2823,
+       "startOffset": 2249
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 2819,
+       "startOffset": 2336
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_assertXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 4460,
+       "startOffset": 2868
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 4456,
+       "startOffset": 2961
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3081,
+       "startOffset": 3018
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3214,
+       "startOffset": 3151
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3333,
+       "startOffset": 3264
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3550,
+       "startOffset": 3478
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3723,
+       "startOffset": 3665
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3841,
+       "startOffset": 3770
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 3956,
+       "startOffset": 3894
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 4128,
+       "startOffset": 4054
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 4255,
+       "startOffset": 4181
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_childProcessSpawn2",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 5909,
+       "startOffset": 4514
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 5905,
+       "startOffset": 4625
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 5849,
+       "startOffset": 4848
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_ciBuildExtXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 6591,
+       "startOffset": 5958
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 6587,
+       "startOffset": 6056
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbBind",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 16046,
+       "startOffset": 6633
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 16042,
+       "startOffset": 6721
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbBind_exec",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 8690,
+       "startOffset": 6765
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 112,
+       "endOffset": 8677,
+       "startOffset": 7752
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbBind_lastBlob",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 11048,
+       "startOffset": 8699
+      },
+      {
+       "count": 2,
+       "endOffset": 9233,
+       "startOffset": 8850
+      },
+      {
+       "count": 54,
+       "endOffset": 9579,
+       "startOffset": 9233
+      },
+      {
+       "count": 10,
+       "endOffset": 9655,
+       "startOffset": 9579
+      },
+      {
+       "count": 1,
+       "endOffset": 9684,
+       "startOffset": 9668
+      },
+      {
+       "count": 2,
+       "endOffset": 9711,
+       "startOffset": 9697
+      },
+      {
+       "count": 3,
+       "endOffset": 9796,
+       "startOffset": 9724
+      },
+      {
+       "count": 18,
+       "endOffset": 10409,
+       "startOffset": 9809
+      },
+      {
+       "count": 1,
+       "endOffset": 9948,
+       "startOffset": 9873
+      },
+      {
+       "count": 3,
+       "endOffset": 10047,
+       "startOffset": 9965
+      },
+      {
+       "count": 1,
+       "endOffset": 10137,
+       "startOffset": 10064
+      },
+      {
+       "count": 3,
+       "endOffset": 10234,
+       "startOffset": 10154
+      },
+      {
+       "count": 10,
+       "endOffset": 10368,
+       "startOffset": 10251
+      },
+      {
+       "count": 2,
+       "endOffset": 10368,
+       "startOffset": 10305
+      },
+      {
+       "count": 12,
+       "endOffset": 10833,
+       "startOffset": 10422
+      },
+      {
+       "count": 1,
+       "endOffset": 10555,
+       "startOffset": 10473
+      },
+      {
+       "count": 11,
+       "endOffset": 10615,
+       "startOffset": 10555
+      },
+      {
+       "count": 9,
+       "endOffset": 10680,
+       "startOffset": 10632
+      },
+      {
+       "count": 7,
+       "endOffset": 10810,
+       "startOffset": 10699
+      },
+      {
+       "count": 4,
+       "endOffset": 10833,
+       "startOffset": 10810
+      },
+      {
+       "count": 54,
+       "endOffset": 11047,
+       "startOffset": 10847
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbBind_lastValue",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 11922,
+       "startOffset": 11057
+      },
+      {
+       "count": 2,
+       "endOffset": 11566,
+       "startOffset": 11182
+      },
+      {
+       "count": 54,
+       "endOffset": 11921,
+       "startOffset": 11566
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbBind_responseType",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 13658,
+       "startOffset": 11931
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 224,
+       "endOffset": 13645,
+       "startOffset": 12155
+      },
+      {
+       "count": 8,
+       "endOffset": 12697,
+       "startOffset": 12259
+      },
+      {
+       "count": 216,
+       "endOffset": 12962,
+       "startOffset": 12697
+      },
+      {
+       "count": 54,
+       "endOffset": 13144,
+       "startOffset": 12962
+      },
+      {
+       "count": 54,
+       "endOffset": 13205,
+       "startOffset": 13161
+      },
+      {
+       "count": 54,
+       "endOffset": 13313,
+       "startOffset": 13222
+      },
+      {
+       "count": 54,
+       "endOffset": 13391,
+       "startOffset": 13330
+      },
+      {
+       "count": 216,
+       "endOffset": 13644,
+       "startOffset": 13409
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 16033,
+       "startOffset": 15694
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbNoopAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 19169,
+       "startOffset": 16093
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 19165,
+       "startOffset": 16190
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 56,
+       "endOffset": 19156,
+       "startOffset": 18224
+      },
+      {
+       "count": 23,
+       "endOffset": 18563,
+       "startOffset": 18353
+      },
+      {
+       "count": 33,
+       "endOffset": 18746,
+       "startOffset": 18563
+      },
+      {
+       "count": 9,
+       "endOffset": 18774,
+       "startOffset": 18746
+      },
+      {
+       "count": 24,
+       "endOffset": 18826,
+       "startOffset": 18791
+      },
+      {
+       "count": 10,
+       "endOffset": 18982,
+       "startOffset": 18928
+      },
+      {
+       "count": 33,
+       "endOffset": 19155,
+       "startOffset": 18982
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 23,
+       "endOffset": 18500,
+       "startOffset": 18400
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbXxxAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 28450,
+       "startOffset": 19215
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbCloseAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 19623,
+       "startOffset": 19312
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 19530,
+       "startOffset": 19470
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbExecAndReturnXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 21544,
+       "startOffset": 19700
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbExecAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 24468,
+       "startOffset": 21614
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 21998,
+       "startOffset": 21875
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 4,
+       "endOffset": 24290,
+       "startOffset": 22107
+      },
+      {
+       "count": 1,
+       "endOffset": 24046,
+       "startOffset": 23236
+      },
+      {
+       "count": 3,
+       "endOffset": 24280,
+       "startOffset": 24046
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 24441,
+       "startOffset": 24381
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbFileXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 25432,
+       "startOffset": 24536
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 24898,
+       "startOffset": 24774
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbOpenAsync",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 25814,
+       "startOffset": 25502
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 25731,
+       "startOffset": 25616
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_dbTableXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 28446,
+       "startOffset": 25883
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 28437,
+       "startOffset": 27954
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_fsXxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 29295,
+       "startOffset": 28491
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 29291,
+       "startOffset": 28576
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_lgbm",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 41579,
+       "startOffset": 29335
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 41575,
+       "startOffset": 29418
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "testLgbm",
+     "ranges": [
+      {
+       "count": 12,
+       "endOffset": 40976,
+       "startOffset": 37309
+      },
+      {
+       "count": 6,
+       "endOffset": 39404,
+       "startOffset": 39141
+      },
+      {
+       "count": 6,
+       "endOffset": 40416,
+       "startOffset": 40214
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 36,
+       "endOffset": 37964,
+       "startOffset": 37689
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 41527,
+       "startOffset": 41043
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 41515,
+       "startOffset": 41161
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 12,
+       "endOffset": 41499,
+       "startOffset": 41282
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149557,
+       "startOffset": 41621
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqliteError",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 43600,
+       "startOffset": 41714
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 43591,
+       "startOffset": 43310
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 43571,
+       "startOffset": 43408
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_doublearray_xxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 45540,
+       "startOffset": 43691
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 23,
+       "endOffset": 45531,
+       "startOffset": 44600
+      },
+      {
+       "count": 9,
+       "endOffset": 45086,
+       "startOffset": 45045
+      },
+      {
+       "count": 14,
+       "endOffset": 45357,
+       "startOffset": 45086
+      },
+      {
+       "count": 9,
+       "endOffset": 45530,
+       "startOffset": 45357
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_idate_xxx",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 62549,
+       "startOffset": 45625
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "idateArgNormalize",
+     "ranges": [
+      {
+       "count": 588,
+       "endOffset": 47465,
+       "startOffset": 45754
+      },
+      {
+       "count": 556,
+       "endOffset": 46071,
+       "startOffset": 46064
+      },
+      {
+       "count": 252,
+       "endOffset": 47250,
+       "startOffset": 46087
+      },
+      {
+       "count": 38,
+       "endOffset": 46247,
+       "startOffset": 46175
+      },
+      {
+       "count": 214,
+       "endOffset": 46292,
+       "startOffset": 46247
+      },
+      {
+       "count": 20,
+       "endOffset": 46413,
+       "startOffset": 46292
+      },
+      {
+       "count": 194,
+       "endOffset": 46459,
+       "startOffset": 46413
+      },
+      {
+       "count": 20,
+       "endOffset": 46577,
+       "startOffset": 46459
+      },
+      {
+       "count": 174,
+       "endOffset": 46624,
+       "startOffset": 46577
+      },
+      {
+       "count": 20,
+       "endOffset": 46739,
+       "startOffset": 46624
+      },
+      {
+       "count": 154,
+       "endOffset": 46787,
+       "startOffset": 46739
+      },
+      {
+       "count": 10,
+       "endOffset": 46856,
+       "startOffset": 46787
+      },
+      {
+       "count": 144,
+       "endOffset": 46905,
+       "startOffset": 46856
+      },
+      {
+       "count": 10,
+       "endOffset": 46971,
+       "startOffset": 46905
+      },
+      {
+       "count": 134,
+       "endOffset": 47056,
+       "startOffset": 46971
+      },
+      {
+       "count": 88,
+       "endOffset": 47136,
+       "startOffset": 47056
+      },
+      {
+       "count": 20,
+       "endOffset": 47135,
+       "startOffset": 47104
+      },
+      {
+       "count": 66,
+       "endOffset": 47227,
+       "startOffset": 47155
+      },
+      {
+       "count": 68,
+       "endOffset": 47250,
+       "startOffset": 47227
+      },
+      {
+       "count": 304,
+       "endOffset": 47417,
+       "startOffset": 47263
+      },
+      {
+       "count": 142,
+       "endOffset": 47394,
+       "startOffset": 47322
+      },
+      {
+       "count": 162,
+       "endOffset": 47417,
+       "startOffset": 47394
+      },
+      {
+       "count": 262,
+       "endOffset": 47464,
+       "startOffset": 47431
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "idateArgYmdTruncate",
+     "ranges": [
+      {
+       "count": 268,
+       "endOffset": 46030,
+       "startOffset": 45815
+      },
+      {
+       "count": 238,
+       "endOffset": 45974,
+       "startOffset": 45898
+      },
+      {
+       "count": 30,
+       "endOffset": 46029,
+       "startOffset": 45974
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 15,
+       "endOffset": 49767,
+       "startOffset": 48065
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 570,
+       "endOffset": 49755,
+       "startOffset": 49638
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 50139,
+       "startOffset": 49871
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 4,
+       "endOffset": 50127,
+       "startOffset": 50010
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 13,
+       "endOffset": 50949,
+       "startOffset": 50597
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 52,
+       "endOffset": 50937,
+       "startOffset": 50820
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 52004,
+       "startOffset": 51056
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 20,
+       "endOffset": 51985,
+       "startOffset": 51619
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 40,
+       "endOffset": 51969,
+       "startOffset": 51706
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 53014,
+       "startOffset": 52118
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 16,
+       "endOffset": 53002,
+       "startOffset": 52623
+      },
+      {
+       "count": 8,
+       "endOffset": 52846,
+       "startOffset": 52827
+      },
+      {
+       "count": 4,
+       "endOffset": 52846,
+       "startOffset": 52838
+      },
+      {
+       "count": 8,
+       "endOffset": 52878,
+       "startOffset": 52871
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 53670,
+       "startOffset": 53128
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 8,
+       "endOffset": 53658,
+       "startOffset": 53405
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 54676,
+       "startOffset": 53788
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 16,
+       "endOffset": 54664,
+       "startOffset": 54285
+      },
+      {
+       "count": 8,
+       "endOffset": 54508,
+       "startOffset": 54489
+      },
+      {
+       "count": 4,
+       "endOffset": 54508,
+       "startOffset": 54500
+      },
+      {
+       "count": 8,
+       "endOffset": 54540,
+       "startOffset": 54533
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 55324,
+       "startOffset": 54794
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 8,
+       "endOffset": 55312,
+       "startOffset": 55059
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 56338,
+       "startOffset": 55438
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 16,
+       "endOffset": 56319,
+       "startOffset": 55953
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 32,
+       "endOffset": 56303,
+       "startOffset": 56040
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 57717,
+       "startOffset": 56450
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 24,
+       "endOffset": 57698,
+       "startOffset": 57176
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 48,
+       "endOffset": 57682,
+       "startOffset": 57277
+      },
+      {
+       "count": 24,
+       "endOffset": 57575,
+       "startOffset": 57548
+      },
+      {
+       "count": 14,
+       "endOffset": 57575,
+       "startOffset": 57563
+      },
+      {
+       "count": 24,
+       "endOffset": 57615,
+       "startOffset": 57604
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 58946,
+       "startOffset": 57802
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 10,
+       "endOffset": 58927,
+       "startOffset": 58405
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 20,
+       "endOffset": 58911,
+       "startOffset": 58506
+      },
+      {
+       "count": 10,
+       "endOffset": 58804,
+       "startOffset": 58777
+      },
+      {
+       "count": 5,
+       "endOffset": 58804,
+       "startOffset": 58792
+      },
+      {
+       "count": 10,
+       "endOffset": 58844,
+       "startOffset": 58833
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 59959,
+       "startOffset": 59064
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 20,
+       "endOffset": 59947,
+       "startOffset": 59697
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 61278,
+       "startOffset": 60199
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 72,
+       "endOffset": 61259,
+       "startOffset": 60849
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 144,
+       "endOffset": 61243,
+       "startOffset": 60946
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 978,
+       "endOffset": 62540,
+       "startOffset": 61338
+      },
+      {
+       "count": 848,
+       "endOffset": 61667,
+       "startOffset": 61623
+      },
+      {
+       "count": 130,
+       "endOffset": 62017,
+       "startOffset": 61684
+      },
+      {
+       "count": 114,
+       "endOffset": 61954,
+       "startOffset": 61731
+      },
+      {
+       "count": 18,
+       "endOffset": 61862,
+       "startOffset": 61812
+      },
+      {
+       "count": 96,
+       "endOffset": 61936,
+       "startOffset": 61883
+      },
+      {
+       "count": 16,
+       "endOffset": 62017,
+       "startOffset": 61971
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_math",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 72137,
+       "startOffset": 62629
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 72129,
+       "startOffset": 71389
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 122,
+       "endOffset": 72117,
+       "startOffset": 71485
+      },
+      {
+       "count": 24,
+       "endOffset": 71721,
+       "startOffset": 71690
+      },
+      {
+       "count": 98,
+       "endOffset": 71768,
+       "startOffset": 71742
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_quantile",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 76440,
+       "startOffset": 72221
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 72772,
+       "startOffset": 72326
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 30,
+       "endOffset": 74607,
+       "startOffset": 74222
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 38,
+       "endOffset": 76431,
+       "startOffset": 74630
+      },
+      {
+       "count": 6,
+       "endOffset": 75290,
+       "startOffset": 75284
+      },
+      {
+       "count": 32,
+       "endOffset": 75473,
+       "startOffset": 75370
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 422,
+       "endOffset": 74872,
+       "startOffset": 74804
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 422,
+       "endOffset": 74958,
+       "startOffset": 74881
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 267,
+       "endOffset": 75054,
+       "startOffset": 74994
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 267,
+       "endOffset": 75202,
+       "startOffset": 75120
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 76,
+       "endOffset": 76418,
+       "startOffset": 75604
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_win_coinflip2",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 83398,
+       "startOffset": 76529
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_coinflip_extract",
+     "ranges": [
+      {
+       "count": 7,
+       "endOffset": 78152,
+       "startOffset": 77123
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_win_quantilex",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 94660,
+       "startOffset": 83487
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_win_quantilex_aggregate",
+     "ranges": [
+      {
+       "count": 14,
+       "endOffset": 85575,
+       "startOffset": 83609
+      },
+      {
+       "count": 7,
+       "endOffset": 84002,
+       "startOffset": 83862
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 168,
+       "endOffset": 85512,
+       "startOffset": 85003
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1680,
+       "endOffset": 85465,
+       "startOffset": 85074
+      },
+      {
+       "count": 140,
+       "endOffset": 85217,
+       "startOffset": 85206
+      },
+      {
+       "count": 14,
+       "endOffset": 85312,
+       "startOffset": 85219
+      },
+      {
+       "count": 1666,
+       "endOffset": 85414,
+       "startOffset": 85312
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 87153,
+       "startOffset": 85909
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 86291,
+       "startOffset": 86067
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 86598,
+       "startOffset": 86368
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 87085,
+       "startOffset": 87017
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 2,
+       "endOffset": 89563,
+       "startOffset": 87871
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 14,
+       "endOffset": 88108,
+       "startOffset": 88023
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 14,
+       "endOffset": 88267,
+       "startOffset": 88173
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 14,
+       "endOffset": 88611,
+       "startOffset": 88334
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlite_extension_win_sinefit2",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149553,
+       "startOffset": 94748
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "sqlSinefitExtractLnr",
+     "ranges": [
+      {
+       "count": 6,
+       "endOffset": 95399,
+       "startOffset": 94936
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 108,
+       "endOffset": 95375,
+       "startOffset": 95181
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_win_sinefit2_aggregate",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 101989,
+       "startOffset": 95408
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 10,
+       "endOffset": 101926,
+       "startOffset": 98177
+      },
+      {
+       "count": 1,
+       "endOffset": 101543,
+       "startOffset": 101383
+      },
+      {
+       "count": 1,
+       "endOffset": 101720,
+       "startOffset": 101560
+      },
+      {
+       "count": 8,
+       "endOffset": 101865,
+       "startOffset": 101737
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 109256,
+       "startOffset": 107912
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 108298,
+       "startOffset": 108069
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 108703,
+       "startOffset": 108455
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 109188,
+       "startOffset": 109120
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 111101,
+       "startOffset": 109274
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 64,
+       "endOffset": 109548,
+       "startOffset": 109433
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 111025,
+       "startOffset": 110786
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 113632,
+       "startOffset": 111119
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 64,
+       "endOffset": 111393,
+       "startOffset": 111278
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 113556,
+       "startOffset": 113298
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 117504,
+       "startOffset": 113713
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 120385,
+       "startOffset": 117593
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "blobMalformed",
+     "ranges": [
+      {
+       "count": 16,
+       "endOffset": 118145,
+       "startOffset": 117762
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 7,
+       "endOffset": 118999,
+       "startOffset": 118618
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 7,
+       "endOffset": 118958,
+       "startOffset": 118685
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 8,
+       "endOffset": 119629,
+       "startOffset": 119248
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 8,
+       "endOffset": 119588,
+       "startOffset": 119315
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 119982,
+       "startOffset": 119735
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 120348,
+       "startOffset": 120104
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 121046,
+       "startOffset": 120479
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 5,
+       "endOffset": 121029,
+       "startOffset": 120704
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 5,
+       "endOffset": 120990,
+       "startOffset": 120771
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 121763,
+       "startOffset": 121132
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 5,
+       "endOffset": 121746,
+       "startOffset": 121421
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 5,
+       "endOffset": 121707,
+       "startOffset": 121488
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 123294,
+       "startOffset": 121849
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 124748,
+       "startOffset": 123380
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149532,
+       "startOffset": 126350
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1012,
+       "endOffset": 146249,
+       "startOffset": 145995
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1012,
+       "endOffset": 148828,
+       "startOffset": 148162
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 7084,
+       "endOffset": 148804,
+       "startOffset": 148551
+      },
+      {
+       "count": 6072,
+       "endOffset": 148709,
+       "startOffset": 148693
+      },
+      {
+       "count": 1012,
+       "endOffset": 148747,
+       "startOffset": 148742
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "test_sqlmathWebworkerInit",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149883,
+       "startOffset": 149613
+      }
+     ],
+     "isBlockCoverage": true
+    },
+    {
+     "functionName": "",
+     "ranges": [
+      {
+       "count": 1,
+       "endOffset": 149879,
+       "startOffset": 149728
+      }
+     ],
+     "isBlockCoverage": true
+    }
+   ]
+  }
+ ]
+}
