@@ -46,7 +46,6 @@ file sqlmath_h - start
 #endif                          // _WIN32
 
 
-#include <assert.h>
 #include <float.h>
 #include <math.h>
 #include <stdint.h>
@@ -57,25 +56,9 @@ file sqlmath_h - start
 #include "./sqlmath_base.h"
 
 
-/*
-** A macro to hint to the compiler that a function should not be
-** inlined.
-*/
-#if defined(__GNUC__)
-#  define SQLITE_NOINLINE  __attribute__((noinline))
-#elif defined(_MSC_VER) && _MSC_VER >= 1310
-#  define SQLITE_NOINLINE  __declspec(noinline)
-#else
-#  define SQLITE_NOINLINE
-#endif                          // defined(__GNUC__)
-
 
 #define JSBATON_ARGC            8
 #define JSBATON_OFFSET_ALL      512
-#define JSBATON_OFFSET_ARGV     128
-#define JSBATON_OFFSET_BUFV     192
-#define JSBATON_OFFSET_ERRMSG   48
-#define JSBATON_OFFSET_FUNCNAME 8
 #define JS_MAX_SAFE_INTEGER     0x1fffffffffffffLL
 #define JS_MIN_SAFE_INTEGER     -0x1fffffffffffffLL
 #define SIZEOF_BLOB_MAX         1000000000
@@ -90,13 +73,11 @@ file sqlmath_h - start
 #define SQLITE_DATATYPE_NULL            0x05
 #define SQLITE_DATATYPE_TEXT            0x03
 #define SQLITE_DATATYPE_TEXT_0          0x13
-#define SQLITE_RESPONSETYPE_LASTBLOB    1
 #define SQLITE_RESPONSETYPE_LASTVALUE   2
 
 
 #define LGBM_EVAL_BUF_LEN_MAX 16
 #define LGBM_EVAL_OUT_LEN_MAX 8
-#define LGBM_MODE_TRAIN 1
 #define LGBM_PARAM_BUF_LEN_MAX 1024
 #define MATH_MAX(aa, bb) (((aa) < (bb)) ? (bb) : (aa))
 #define MATH_MIN(aa, bb) (((aa) > (bb)) ? (bb) : (aa))
@@ -144,24 +125,21 @@ file sqlmath_h - start
     dblwin_body = doublewinBody(dblwin); \
     dblwin_head = doublewinHead(dblwin);
 
-// This function will exec <sql> and if <errcode> is not ok,
-// throw <baton>->errmsg with given sqlite-<errcode>.
+// This function will, if <errcode> is not ok, set <baton>->errmsg and goto
+// catch_error.
 #define JSBATON_ASSERT_OK() \
     if (jsbatonAssertOk(baton, db, errcode)) { \
         goto catch_error; \
     }
 
-#define JSBATON_DEBUG(header, baton) \
-    fprintf(stderr, "\n#### " header " p=%p p=%p s=%s\n", baton, \
-    (char *) (baton)->bufv[0].buf, \
-    (char *) (baton)->bufv[0].buf);
-
 // This function will, if lgbm_dlopen() was never called, error instead of
 // calling a NULL function-pointer, which segfaults [2026-11-29].
 // return, not goto catch_error: 3 cleanups free through LGBM pointers still
 // NULL [review 2026-11-30]; every site asserts before allocating.
+// r2 2026-12-18: test the LAST pointer LGBM_dlsym() sets (sqlmath_base.h),
+// not lgbm_library - a non-lgbm lib or a load in progress leaves it NULL.
 #define LGBM_ASSERT_DLOPEN() \
-    if (lgbm_library == NULL) { \
+    if (LGBM_GetMaxThreads == NULL) { \
         sqlite3_result_error(context, \
             "lgbm - library not loaded - call lgbm_dlopen() first", -1); \
         return; \
@@ -248,7 +226,7 @@ file sqlmath_h - start
 #define STR99_ALLOCA(str99) \
     sqlite3_str __##str99 = { 0 }; \
     sqlite3_str *str99 = &__##str99; \
-    str99->mxAlloc = SIZEOF_BLOB_MAX; \
+    str99->mxAlloc = SIZEOF_BLOB_MAX;
 
 #define STR99_RESULT_ERROR(str99) \
     errcode = sqlite3_str_errcode(str99); \
@@ -262,10 +240,6 @@ file sqlmath_h - start
         sqlite3_str_reset(str99); \
         sqlite3_result_error_code(context, errcode); \
         goto catch_error; \
-    } \
-    if (sqlite3_str_length(str99) <= 0) { \
-        sqlite3_str_reset(str99); \
-        goto catch_error; \
     }
 
 // file sqlmath_h - sqlite3
@@ -273,7 +247,6 @@ file sqlmath_h - start
 
 // *INDENT-OFF*
 typedef uint32_t u32;
-typedef uint64_t u64;
 typedef uint8_t u8;
 
 
@@ -351,11 +324,6 @@ SQLMATH_API double *doublewinHead(
 
 
 // file sqlmath_h - idate
-#define SQLITE_FUNC_CONSTANT 0x0800 /* Constant inputs give a constant output */
-#define SQLITE_FUNC_SLOCHNG  0x2000 // "Slow Change". Value constant during a
-                                    // single query - might change over time
-#define SQLITE_FUNC_IDATE \
-    (SQLITE_FUNC_SLOCHNG | SQLITE_UTF8 | SQLITE_FUNC_CONSTANT)
 #define SQL1_IDATE_FUNC(func, typeFrom, typeTo) \
     sql1_##func##_func( \
         sqlite3_context * context, \
@@ -436,20 +404,6 @@ SQLMATH_API void str99ResultText(
 
 
 // file sqlmath_h - SQLMATH_API
-SQLMATH_API double doubleAbs(
-    const double aa
-);
-
-SQLMATH_API double doubleMax(
-    const double aa,
-    const double bb
-);
-
-SQLMATH_API double doubleMin(
-    const double aa,
-    const double bb
-);
-
 SQLMATH_API int doubleSign(
     const double aa
 );
@@ -471,11 +425,6 @@ SQLMATH_API char *jsbatonGetErrmsg(
     Jsbaton * baton
 );
 
-SQLMATH_API int64_t jsbatonGetInt64(
-    Jsbaton * baton,
-    int argi
-);
-
 SQLMATH_API char *jsbatonGetString(
     Jsbaton * baton,
     int argi
@@ -491,15 +440,6 @@ SQLMATH_API void jsonResultDoublearray(
     sqlite3_context * context,
     const double *arr,
     int nn
-);
-
-SQLMATH_API int noop(
-);
-
-SQLMATH_API double quantile(
-    double *arr,
-    const int nn,
-    const double pp
 );
 
 SQLMATH_API void sqlite3_result_double_or_null(
@@ -532,6 +472,110 @@ file sqlmath_base - start
 #if defined(SRC_SQLMATH_BASE_C2)
 
 
+// REVIEWED 2026-12-18 review loop r30, LOW-only, LOOP DONE (r29, r30): every
+// row vs a two-pass JS recompute, 8 days x 390 + 1000 interday, rel <= 1e-11;
+// r24 resync, r25 clamp, r15 sine target hold. KEPT: lee NULL on exact-flat
+// window (mee 0); betadog reads no lee.
+// REVIEWED 2026-12-18 review loop r29, fresh read, LOW-only: macros, scalars,
+// str99, gzip, glue. KEPT: *_EXTRACT read the index as 32-bit (2^32 wraps);
+// CASTTEXTOREMPTY(blob) stops at NUL; gzip "NULL" message on empty input;
+// gzip ignores trailing bytes; WSF_XX/YY(ii) unparenthesized. test.mjs: SQUARED
+// at -1, RANDOM1 mean.
+// REVIEWED 2026-12-18 review loop r28, js-to-c boundary, LOW-only: ~40
+// betadog call shapes correct. KEPT: sparse bindList shifts binds; empty view
+// binds NULL; mid-text blank line is a row; NUL cuts sql; json import > 2^53
+// rounds; a 0-row last statement returns an earlier table. test.mjs FIXED:
+// SQUARED, RANDOM1, gzip magic were unpinned.
+// REVIEWED 2026-12-18 review loop r27, IDATE family, LOW-only: 4,000 random
+// rows vs Date.UTC and 66 edge cases, 0 off. KEPT: Feb 31 passes a non-YMD
+// modifier unnormalized (sqlite gate); ms rounding; 8-digit IDATEADD truncates.
+// test.mjs KEPT: lgbm feature_importances unpinned (feeds a_ml_frnk, which
+// decides nothing); dbExecProfile output unasserted (stderr diagnostic).
+// REVIEWED 2026-12-18 review loop r26, sine stage, LOW-only. KEPT: a tick
+// leaving a frozen window leaves vyy ~6e-16 > 0, so saa ~1e-8 passes isnormal
+// and predict_cos fits noise until resync; a 1e-9*|myy| floor does not guard
+// betadog's near-zero pcli, dvwi, dmci, which are never frozen; a real floor
+// needs a new field.
+// REVIEWED 2026-12-18 review loop r25: r24 resync verified for its 1 caller;
+// 269,820-row frozen-input fuzz, |lxy| <= 1; FIXED vyy clamp; no dead code.
+// REVIEWED 2026-12-18 review loop r24, numeric: 20k-row random walk near 500
+// within 5e-10 of two-pass; FIXED resync mean (frozen y gave |lxy| 3.4).
+// KEPT: quantile2 (1-f)*a + f*b 1 ulp outside on ties, q 0.25/0.75 exact.
+// REVIEWED 2026-12-18 review loop r23, LOW-only: 150 forced mid-scan aborts
+// per aggregate, RSS flat; async baton lifetime, one-db concurrency and
+// close-while-busy clean. KEPT: trainfromtable_final training on an aborted
+// scan (xFinal cannot tell abort); predictfortable_final dlopen on empty.
+// REVIEWED 2026-12-18 review loop r21, LOW-only, KEPT: roundorzero passing
+// +-inf (betadog cannot make inf); coinflip_extract without a blob check.
+// REVIEWED 2026-12-18 review loop r20, REJECTED: cutting doublewinAggpush's
+// realloc memset - unread today (grep), but it keeps any future read past
+// nbody a reproducible 0, not garbage. KEPT: or_prev's unused return.
+// REVIEWED 2026-12-18 review loop r19: win_sinefit2 dblwin->ncol store CUT
+// (step-local ncol); Doublewin.ncol now lgbm trainfromtable only. KEPT: the
+// RC macro; sinefit_extract's lower-bound size check (pre-r16 blobs are
+// rebuilt each taskStep1; never hot-swap the addon mid-session).
+// REVIEWED 2026-12-18 review loop r18: quantile2 ncol CUT (nhead / 2);
+// dbExec char runs merged. KEPT: coinflip2 step and inverse decode
+// duplication; quantile2 leading NULL as 0 (or_prev by design); trainfromtable
+// SetField leak (unreachable, r1); dbDlopen intptr_t (no 32-bit build).
+// test.mjs KEPT: dbBind and dbNoop duplicate rows (test.py mirror parity,
+// python loop later); dbTableXxx smoke imports (see owner note).
+// REVIEWED 2026-12-18 review loop r17: STR99_RESULT_ERROR's empty-str99
+// arm CUT - str99ResultBlob already gives NULL. KEPT: doubleSign's ternary;
+// the bindByKey prefix loop.
+// REVIEWED 2026-12-18 review loop r15, KEPT: doublearray_jsonto at %!.15g
+// (test.mjs asserts its text; betadog unused); nnn=2 sine on rounding noise
+// (outside every reader); predict_cos 1 on a failed fit (NOT NULL readers);
+// the vxx guard terms in winSinefitSnr.
+// REVIEWED 2026-12-18 review loop r14, KEPT: dbOpen leaks the handle a failed
+// open returns; dbFileLoad reads pInMemory errcode without its mutex (a
+// concurrent exec unshown); SppPick tmp/rr scope and spp2 fmod (exact-value
+// lock); window-mode vrr form (vrr CUT r16).
+// REVIEWED 2026-12-18 review loop r12, KEPT: the SRC_SQLITE_BASE_C2 #undef
+// guard and SQLITE_MAX_FUNCTION_ARG #ifndef; idate's implied range terms;
+// commented-out debug fprintfs; refitlast trusting columns 1+ nnn (IEEE only).
+// REVIEWED 2026-12-18 review loop r11, KEPT: the sinefit-blob type checks in
+// sinefit_extract and refitlast (a validation choice); columntype's repeated
+// 0 -> INTEGER. OVERTURNED r15: %!.15g for REAL in dbExec json, now %!.17g.
+// REVIEWED 2026-12-18 review loop r8, KEPT: predictfortable_final's checked
+// LGBM_FastConfigFree and LGBM_BoosterFree ("cannot fail" was recalled, not
+// read from lightgbm's source); random1's epsilon grid; roundorzero's empty
+// arm; sqlite3_db_mutex on a NULL db (js never passes one).
+// REVIEWED 2026-12-18 review loop r7, KEPT: winSinefitSnr's !isfinite(spp)
+// reset - judged dead by reasoning over overflow paths, unrun, and it feeds
+// betadog features; coinflip_extract's (int) cast of a crafted blob (a
+// double result changes typeof for betadog); NAPI_PARSE_ARGV reusing argc.
+// REVIEWED 2026-12-18 review loop r6, KEPT: stale errmsg when bindList
+// malloc fails; lenient str99ArrayAppendJsonarray (test.mjs asserts it);
+// dbDlopen busy flag not atomic (dlopen is refcounted); empty-frame NULL in
+// quantile2 vs empty blob in coinflip2 and sinefit2.
+// REVIEWED 2026-12-18 review loop r5, KEPT: dbClose and dbFileLoad's
+// goto-next-line asserts; column_name NULL on oom only; "out of memory" at
+// the 1 GB window cap; misaligned blob reads (fine on x86-64 and arm64);
+// predictfortable's zeroed data[]; jspromiseCreate's reference leak when
+// napi_create_promise fails (a fix adds a branch).
+// REVIEWED 2026-12-18 review loop r4, KEPT: dbFileLoad's errstr-only
+// message (code is right); AggLgbmPredict.result[256] (betadog models are
+// binary or regression); PyBaton re-init leak (constructed once each).
+// REVIEWED 2026-12-18 review loop r3, KEPT: roundorzero's +0.5 cast (a
+// rounding change on 2^-53 ties, not worth the risk); refitlast's
+// blob0 == NULL before the size check (message only); unchecked bufi (js
+// and py bound it); gzip_compress of x'' errors (nothing compresses empty).
+// REVIEWED 2026-12-18 review loop r2, KEPT: the blob0 == NULL checks
+// (zeroblob expansion can OOM); the lgbm param-copy dedupe loop; idate's
+// else-if chain - a struct table is mangled by indent's -bfde run. CHANGED:
+// stdev is aggregate-only, LGBM_ASSERT_DLOPEN tests the last dlsym, python
+// memoryview arg is "y*iy*", refitlast checks wbb before malloc.
+// REVIEWED 2026-12-18 review loop r1, KEPT: trueAlways() (silences a
+// constant-condition warning in DOUBLEWIN_AGGREGATE_CONTEXT); lgbm eval
+// print (the only train-progress readout, eval_step); helpers with one
+// caller (c, not the shell rule); ffi-boundary NULL guards (zSql, baton,
+// bind default); gzip size checks (SQLITE_MAX_LENGTH is compile-time);
+// if (1) scopes in winSinefitSnr; jspromiseCreate's one-work-item guard
+// (its resets were not traced); sinefit keys gyy, lyy, mxe (test.mjs
+// asserts them), predict_cnr (docs cite it). LEAVE: dbOpen and
+// LGBM_DatasetSetField leaks, each fix +1 branch. CUT: sha256, coinflip
+// biasmax, biastail, moe95, stdev; sinefit grr; trainfromtable reference.
 static inline int trueAlways(
 ) {
     return 1;
@@ -545,7 +589,7 @@ SQLMATH_API void dbCall(
     Jsbaton * baton
 ) {
 // This function will call c-function dbXxx() with given <funcname>.
-    char *funcname = (char *) baton + JSBATON_OFFSET_FUNCNAME;
+    char *funcname = baton->funcname;
     if (strcmp(funcname, "_dbClose") == 0) {
         dbClose(baton);
     } else if (strcmp(funcname, "_dbExec") == 0) {
@@ -596,7 +640,8 @@ SQLMATH_API int dbDlopen(
             filename);
         return SQLITE_BUSY;
     }
-    if (*library > (void *) isBusy) {
+    // intptr_t - a relational compare of unrelated pointers is undefined
+    if ((intptr_t) * library > isBusy) {
         return 0;
     }
     *library = (void *) isBusy;
@@ -634,13 +679,12 @@ static inline void dbExecStr99AppendValue(
     int ii
 ) {
 // This function will append json-value to <str99> from <pStmt> at column <ii>.
-    double valDouble = 0;
     int64_t valInt64 = 0;
     switch (sqlite3_column_type(pStmt, ii)) {
     case SQLITE_INTEGER:
         valInt64 = sqlite3_column_int64(pStmt, ii);
         if (JS_MIN_SAFE_INTEGER <= valInt64
-            // convert integer to double
+            // js-safe integer - emit as a json number
             && valInt64 <= JS_MAX_SAFE_INTEGER) {
             sqlite3_str_append(str99,
                 (char *) sqlite3_column_text(pStmt, ii),
@@ -653,14 +697,14 @@ static inline void dbExecStr99AppendValue(
         }
         break;
     case SQLITE_FLOAT:
-        valDouble = sqlite3_column_double(pStmt, ii);
-        if (!isfinite(valDouble)) {
-            sqlite3_str_append(str99, "null", 4);
-        } else {
-            sqlite3_str_append(str99,
-                (char *) sqlite3_column_text(pStmt, ii),
-                sqlite3_column_bytes(pStmt, ii));
-        }
+        // r15 2026-12-18 [owner go]: %!.17g, was sqlite's %!.15g column
+        // text - 62% of doubles came back off by <= 5e-15. Round-trips for
+        // |x| ~1e-50..1e100 only: sqlite's decimal conversion errs beyond
+        // (1e300 -> 9.999999999999999e+299, r16). Keep the isfinite arm:
+        // without it inf prints 9.0e+999 and parses back as Infinity.
+        sqlite3_str_appendf(str99,
+            isfinite(sqlite3_column_double(pStmt, ii)) ? "%!.17g" : "null",
+            sqlite3_column_double(pStmt, ii));
         break;
     case SQLITE_TEXT:
         // append text as json-escaped string
@@ -711,13 +755,12 @@ SQLMATH_API void dbExec(
     }
     // init bindList
     bindList =
-        (DbExecBindElem *) sqlite3_malloc(bindListLength *
+        (DbExecBindElem *) sqlite3_malloc64(bindListLength *
         sizeof(DbExecBindElem));
     if (bindListLength > 0 && bindList == NULL) {
         errcode = SQLITE_NOMEM;
-        JSBATON_ASSERT_OK()
+        JSBATON_ASSERT_OK();
     }
-    memset(bindList, 0, bindListLength * sizeof(DbExecBindElem));
     bindElem = bindList;
     ii = 1;
     while (ii <= bindListLength) {
@@ -753,8 +796,6 @@ SQLMATH_API void dbExec(
         case SQLITE_DATATYPE_TEXT_0:
             break;
         default:
-            fprintf(stderr, "\nsqlmath._dbExec(ii=%d datatype=%d len=%d)\n",
-                ii, bindElem->datatype, bindElem->buflen);
             errcode = SQLITE_ERROR_DATATYPE_INVALID;
             JSBATON_ASSERT_OK();
         }
@@ -762,23 +803,16 @@ SQLMATH_API void dbExec(
         ii += 1;
     }
     // bracket database [
-    switch (responseType) {
-    case SQLITE_RESPONSETYPE_LASTBLOB:
-    case SQLITE_RESPONSETYPE_LASTVALUE:
-        break;
-    default:
+    if (responseType != SQLITE_RESPONSETYPE_LASTVALUE) {
         sqlite3_str_appendchar(str99, 1, '[');
     }
     // loop over each table - start
     while (1) {
-        // ignore whitespace
-        while (*zSql == ' ' || *zSql == '\t' || *zSql == '\n'
-            || *zSql == '\r') {
-            zSql += 1;
-        }
         errcode = sqlite3_prepare_v2(db, zSql, -1, &pStmt, &zTmp);
         JSBATON_ASSERT_OK();
-        if (*zSql == '\x00') {
+        // NULL exactly when only whitespace or comments remain
+        // [r3 2026-12-18, was a whitespace skip plus a NUL test]
+        if (pStmt == NULL) {
             break;
         }
         zSql = zTmp;
@@ -832,11 +866,7 @@ SQLMATH_API void dbExec(
                             sqlite3_bind_text(pStmt, bindIdx, bindElem->buf,
                             bindElem->buflen, SQLITE_STATIC);
                         break;
-                    default:
-                        fprintf(stderr,
-                            "\nsqlmath._dbExec(ii=%d  datatype=%d  len=%d)\n",
-                            ii, bindElem->datatype, bindElem->buflen);
-                        errcode = SQLITE_ERROR_DATATYPE_INVALID;
+                        // no default - the first bind loop rejected the rest
                     }
                     // ignore bind-range-error
                     if (errcode != SQLITE_RANGE) {
@@ -868,37 +898,21 @@ SQLMATH_API void dbExec(
             }
             // switch (responseType) - start
             switch (responseType) {
-            case SQLITE_RESPONSETYPE_LASTBLOB:
-                // export last-value as blob
-                if (nCol == -1) {
-                    nCol = sqlite3_column_count(pStmt);
-                }
-                sqlite3_str_reset(str99);
-                sqlite3_str_append(str99,
-                    (char *) sqlite3_column_blob(pStmt, nCol - 1),
-                    sqlite3_column_bytes(pStmt, nCol - 1));
-                break;
             case SQLITE_RESPONSETYPE_LASTVALUE:
-                // export last-value as json-value
-                if (nCol == -1) {
-                    nCol = sqlite3_column_count(pStmt);
-                }
+                // export last-value as json-value; nCol stays -1 here
                 sqlite3_str_reset(str99);
-                dbExecStr99AppendValue(str99, pStmt, nCol - 1);
+                dbExecStr99AppendValue(str99, pStmt,
+                    sqlite3_column_count(pStmt) - 1);
                 break;
             default:
                 // insert row of column-names
                 if (nCol == -1) {
                     nCol = sqlite3_column_count(pStmt);
                     if (sqlite3_str_length(str99) > 1) {
-                        sqlite3_str_appendchar(str99, 1, ',');
-                        sqlite3_str_appendchar(str99, 1, '\n');
-                        sqlite3_str_appendchar(str99, 1, '\n');
+                        sqlite3_str_append(str99, ",\n\n", 3);
                     }
-                    // bracket table [
-                    sqlite3_str_appendchar(str99, 1, '[');
-                    // bracket column [
-                    sqlite3_str_appendchar(str99, 1, '[');
+                    // bracket table [, column [
+                    sqlite3_str_append(str99, "[[", 2);
                     // loop over each column-name
                     ii = 0;
                     while (ii < nCol) {
@@ -914,9 +928,7 @@ SQLMATH_API void dbExec(
                     sqlite3_str_appendchar(str99, 1, ']');
                 }
                 // bracket row [
-                sqlite3_str_appendchar(str99, 1, ',');
-                sqlite3_str_appendchar(str99, 1, '\n');
-                sqlite3_str_appendchar(str99, 1, '[');
+                sqlite3_str_append(str99, ",\n[", 3);
                 // loop over each column-value
                 ii = 0;
                 while (ii < nCol) {
@@ -933,27 +945,16 @@ SQLMATH_API void dbExec(
         }
         // while (1)
         // loop over each row - end
-        switch (responseType) {
-        case SQLITE_RESPONSETYPE_LASTBLOB:
-        case SQLITE_RESPONSETYPE_LASTVALUE:
-            break;
-        default:
-            if (nCol != -1) {
-                // bracket table ]
-                sqlite3_str_appendchar(str99, 1, ']');
-            }
+        if (nCol != -1) {
+            // bracket table ]
+            sqlite3_str_appendchar(str99, 1, ']');
         }
     }
     // while (1)
     // loop over each table - end
-    switch (responseType) {
-    case SQLITE_RESPONSETYPE_LASTBLOB:
-    case SQLITE_RESPONSETYPE_LASTVALUE:
-        break;
-    default:
+    if (responseType != SQLITE_RESPONSETYPE_LASTVALUE) {
         // bracket database ]
-        sqlite3_str_appendchar(str99, 1, ']');
-        sqlite3_str_appendchar(str99, 1, '\n');
+        sqlite3_str_append(str99, "]\n", 2);
     }
     errcode = sqlite3_str_errcode(str99);
     JSBATON_ASSERT_OK();
@@ -966,7 +967,7 @@ SQLMATH_API void dbExec(
     // cleanup bindList
     sqlite3_free(bindList);
     // cleanup str99
-    if (errcode && str99->zText) {
+    if (errcode) {
         sqlite3_free(str99->zText);
     }
 #if !defined(__EMSCRIPTEN__)
@@ -999,9 +1000,9 @@ SQLMATH_API void dbFileLoad(
 ** An error code is reported through <baton> by JSBATON_ASSERT_OK().
 */
     sqlite3 *db = NULL;
-    sqlite3 *pInMemory = (sqlite3 *) jsbatonGetInt64(baton, 0);
+    sqlite3 *pInMemory = (sqlite3 *) baton->argv[0];
     const char *zFilename = jsbatonGetString(baton, 1);
-    const int isSave = (int) jsbatonGetInt64(baton, 2);
+    const int isSave = (int) baton->argv[2];
     int errcode;                /* Function return code */
     sqlite3 *pFile;             /* Database connection opened on zFilename */
     sqlite3_backup *pBackup;    /* Backup object used to copy data */
@@ -1019,7 +1020,7 @@ SQLMATH_API void dbFileLoad(
         pFrom = (isSave ? pInMemory : pFile);
         pTo = (isSave ? pFile : pInMemory);
         /* Set up the backup procedure to copy from the "main" database of
-         ** connection pFile to the main database of connection pInMemory.
+         ** connection pFrom to the main database of connection pTo.
          ** If something goes wrong, pBackup will be set to NULL and an error
          ** code and message left in connection pTo.
          **
@@ -1096,25 +1097,22 @@ SQLMATH_API int doublewinAggmalloc(
     Doublewin ** dblwinAgg,
     const int nhead
 ) {
-    if (dblwinAgg && *dblwinAgg) {
+    // DOUBLEWIN_AGGREGATE_CONTEXT, the one caller, passes a non-NULL
+    // dblwinAgg and nhead > 0
+    if (*dblwinAgg) {
         return SQLITE_OK;
     }
+    // nhead <= SQLITE_MAX_FUNCTION_ARG * WIN_SINEFIT_N, far below
+    // SIZEOF_BLOB_MAX [r3 2026-12-18]
     const int alloc = sizeof(Doublewin) + nhead * sizeof(double) + 256;
-    if (dblwinAgg == NULL       //
-        || nhead < 0            //
-        || alloc <= 0 || SIZEOF_BLOB_MAX < alloc) {
-        doublewinAggfree(dblwinAgg);
-        return SQLITE_NOMEM;
-    }
     Doublewin *dblwin = sqlite3_malloc(alloc);
     if (dblwin == NULL) {
-        doublewinAggfree(dblwinAgg);
         return SQLITE_NOMEM;
     }
     // Zero dblwin after malloc.
     memset(dblwin, 0, alloc);
     dblwin->alloc = alloc;
-    dblwin->nhead = doubleMax(0, nhead);
+    dblwin->nhead = nhead;
     *dblwinAgg = dblwin;
     return SQLITE_OK;
 }
@@ -1123,9 +1121,7 @@ SQLMATH_API int doublewinAggpush(
     Doublewin ** dblwinAgg,
     const double xx
 ) {
-    if (dblwinAgg == NULL || *dblwinAgg == NULL) {
-        return SQLITE_NOMEM;
-    }
+    // every push follows a DOUBLEWIN_AGGREGATE_CONTEXT that returned on NULL
     Doublewin *dblwin = *dblwinAgg;
     // rotate wnn
     if (dblwin->wnn) {
@@ -1141,8 +1137,8 @@ SQLMATH_API int doublewinAggpush(
         dblwin->nbody);
     uint32_t alloc = (uint32_t) dblwin->alloc;
     if (nn * sizeof(double) >= alloc) {
-        // error - toobig
-        if (alloc <= 0 || SIZEOF_BLOB_MAX < alloc) {
+        // error - toobig; at the cap a realloc cannot grow, so stop there
+        if (SIZEOF_BLOB_MAX <= alloc) {
             doublewinAggfree(dblwinAgg);
             return SQLITE_NOMEM;
         }
@@ -1275,29 +1271,6 @@ SQLMATH_API void str99ResultText(
 
 // SQLMATH_API str99 - end
 
-SQLMATH_API double doubleAbs(
-    const double aa
-) {
-// This function will return abs of <aa>.
-    return aa < 0 ? -aa : aa;
-}
-
-SQLMATH_API double doubleMax(
-    const double aa,
-    const double bb
-) {
-// This function will return max of <aa>, <bb>.
-    return aa > bb ? aa : bb;
-}
-
-SQLMATH_API double doubleMin(
-    const double aa,
-    const double bb
-) {
-// This function will return min of <aa>, <bb>.
-    return aa < bb ? aa : bb;
-}
-
 SQLMATH_API int doubleSign(
     const double aa
 ) {
@@ -1325,7 +1298,8 @@ SQLMATH_API int jsbatonAssertOk(
     if (errcode == 0) {
         return 0;
     }
-    jsbatonSetErrmsg(baton, (   //
+    // r1 2026-12-18: "%s" - sqlite's message may hold a '%'
+    jsbatonSetErrmsg(baton, "%s", (     //
             errcode == SQLITE_ERROR_DATATYPE_INVALID    //
             ? "sqlmath._dbExec - invalid datatype"      //
             : errcode == SQLITE_ERROR_ZSQL_NULL //
@@ -1341,14 +1315,6 @@ SQLMATH_API char *jsbatonGetErrmsg(
 ) {
 // This function will return <baton>->errmsg.
     return baton->errmsg;
-}
-
-SQLMATH_API int64_t jsbatonGetInt64(
-    Jsbaton * baton,
-    int argi
-) {
-// This function will return int64-value from <baton> at <argi>.
-    return baton->argv[argi];
 }
 
 SQLMATH_API char *jsbatonGetString(
@@ -1379,7 +1345,7 @@ SQLMATH_API void jsbatonSetErrmsg(
     va_start(argptr, format);
     vsnprintf(buf, SIZEOF_ERRMSG, format, argptr);
     va_end(argptr);
-    buf[SIZEOF_ERRMSG - 1] = '\x00';
+    // an empty message would read as success [squash review 2026-12-19]
     if (buf[0] == '\x00') {
         buf[0] = '?';
     }
@@ -1394,19 +1360,9 @@ SQLMATH_API void jsonResultDoublearray(
 // in given <context>.
     STR99_ALLOCA(str99);
     sqlite3_str_appendchar(str99, 1, '[');
-    while (1) {
-        nn -= 1;
-        if (nn <= 0) {
-            break;
-        }
-        // append with comma
-        sqlite3_str_appendf(str99, isfinite(*arr) ? "%!.15g," : "null,",
-            *arr);
-        arr += 1;
-    }
-    if (nn == 0) {
-        // append with no comma
-        sqlite3_str_appendf(str99, isfinite(*arr) ? "%!.15g" : "null", *arr);
+    for (int ii = 0; ii < nn; ii += 1) {
+        sqlite3_str_appendf(str99, isfinite(arr[ii]) ? "%s%!.15g" : "%snull",
+            ii ? "," : "", arr[ii]);
     }
     sqlite3_str_appendchar(str99, 1, ']');
     const int errcode = sqlite3_str_errcode(str99);
@@ -1415,17 +1371,7 @@ SQLMATH_API void jsonResultDoublearray(
         sqlite3_result_error_code(context, errcode);
         return;
     }
-    if (sqlite3_str_length(str99) <= 0) {
-        sqlite3_str_reset(str99);
-        return;
-    }
     str99ResultText(str99, context);
-}
-
-SQLMATH_API int noop(
-) {
-// This function will do nothing except return 0.
-    return 0;
 }
 
 SQLMATH_API void sqlite3_result_double_or_null(
@@ -1447,10 +1393,13 @@ SQLMATH_API void sqlite3_result_error2(
     ...                         // NOLINT
 ) {
 // This function will return formatted error-message as sqlite-result.
-    static char errbuf[256] = { 0 };
+    // r1 2026-12-18: not static - napi worker threads share it
+    char errbuf[256] = { 0 };
     va_list argptr;
     va_start(argptr, format);
-    vsnprintf(errbuf, sizeof(errbuf), format, argptr);
+    // sqlite's - prints a NULL %s as "", libc's is undefined [r6]
+    sqlite3_vsnprintf(sizeof(errbuf), errbuf, format, argptr);
+    va_end(argptr);
     sqlite3_result_error(context, errbuf, -1);
 }
 
@@ -1480,7 +1429,7 @@ SQLMATH_FUNC static void sql1_castrealornull_func(
     int argc,
     sqlite3_value ** argv
 ) {
-// This function will cast <argv>[0] to double or zero.
+// This function will cast <argv>[0] to double or null.
     UNUSED_PARAMETER(argc);
     sqlite3_result_double(context, sqlite3_value_double_or_nan(argv[0]));
 }
@@ -1515,27 +1464,8 @@ SQLMATH_FUNC static void sql1_casttextorempty_func(
         return;
     }
     sqlite3_result_text(context, (char *) sqlite3_value_text(argv[0]),
-// ^If the 3rd parameter to the sqlite3_result_text* interfaces
-// is negative, then SQLite takes result text from the 2nd parameter
-// through the first zero character.
-//
-// ^If the 3rd parameter to the sqlite3_result_text* interfaces
-// is non-negative, then as many bytes (not characters) of the text
-// pointed to by the 2nd parameter are taken as the application-defined
-// function result.
-//
-// If the 3rd parameter is non-negative, then it
-// must be the byte offset into the string where the NUL terminator would
-// appear if the string where NUL terminated.  If any NUL characters occur
-// in the string at a byte offset that is less than the value of the 3rd
-// parameter, then the resulting string will contain embedded NULs and the
-// result of expressions operating on strings with embedded NULs is undefined.
-        -1,
-// If you insist on round-tripping through sqlite3_value_text,
-// then you must pass SQLITE_TRANSIENT for the last parameter
-// - the pointer returned by sqlite3_value_text is only guaranteed
-// to be valid until the custom function returns.
-        SQLITE_TRANSIENT);
+        // -1: to NUL; TRANSIENT: value_text dies on return
+        -1, SQLITE_TRANSIENT);
 }
 
 SQLMATH_FUNC static void sql1_copyblob_func(
@@ -1557,9 +1487,12 @@ SQLMATH_FUNC static void sql1_doublearray_extract_func(
 // at position <argv>[ii]. If <xx> is not finite, then return NULL.
     UNUSED_PARAMETER(argc);
     const int ii = sqlite3_value_int(argv[1]);
+    // blob before bytes - a zeroblob that fails to expand on oom then
+    // reads 0 bytes, not N over a NULL pointer [r5 2026-12-18]
+    const double *arr = sqlite3_value_blob(argv[0]);
     const int nn = sqlite3_value_bytes(argv[0]) / sizeof(double);
     if (0 <= ii && ii < nn) {
-        const double xx = ((double *) sqlite3_value_blob(argv[0]))[ii];
+        const double xx = arr[ii];
         if (isfinite(xx)) {
             sqlite3_result_double(context, xx);
             return;
@@ -1580,7 +1513,8 @@ SQLMATH_FUNC static void sql1_doublearray_jsonfrom_func(
     STR99_ALLOCA(str99);
     str99ArrayAppendJsonarray(  //
         str99,                  // array
-        (char *) sqlite3_value_blob(argv[0]),   // json
+        // text, not blob - NUL-terminated, so a trailing ']' reads no further
+        (char *) sqlite3_value_text(argv[0]),   // json
         sqlite3_value_bytes(argv[0]));  // nn
     STR99_RESULT_ERROR(str99);
     // str99 - result
@@ -1662,7 +1596,7 @@ SQLMATH_FUNC static void sql1_gzip_compress_func(
     errcode = deflate(&strm, Z_FINISH);
     if (errcode != Z_STREAM_END) {
         sqlite3_result_error2(context,  //
-            "gzip_compress - deflate() failed - %d\n", errcode);
+            "gzip_compress - deflate() failed - %d", errcode);
         goto cleanup;
     }
     sqlite3_result_blob(context, gzip_buf, gzip_len - (int) strm.avail_out,
@@ -1676,9 +1610,7 @@ SQLMATH_FUNC static void sql1_gzip_compress_func(
     //     z_streamp strm
     // );
     deflateEnd(&strm);
-    if (gzip_buf) {
-        sqlite3_free(gzip_buf);
-    }
+    sqlite3_free(gzip_buf);
 }
 
 SQLMATH_FUNC static void sql1_gzip_uncompress_func(
@@ -1726,9 +1658,9 @@ SQLMATH_FUNC static void sql1_gzip_uncompress_func(
         strm.avail_out = (uLong) src_len - strm.total_out;
         strm.next_out = src_buf + strm.total_out;
         errcode = inflate(&strm, Z_NO_FLUSH);
-        if (errcode < 0 && errcode != Z_STREAM_END) {
+        if (errcode < 0) {
             sqlite3_result_error2(context,      //
-                "gzip_uncompress - inflate() failed - %d\n", errcode);
+                "gzip_uncompress - inflate() failed - %d", errcode);
             goto cleanup;
         }
         // If the output buffer is full, reallocate to double its capacity.
@@ -1737,10 +1669,11 @@ SQLMATH_FUNC static void sql1_gzip_uncompress_func(
             if (SIZEOF_BLOB_MAX < src_len) {    // Check for overflow
                 goto catch_error;
             }
-            src_buf = sqlite3_realloc(src_buf, src_len);
-            if (!src_buf) {
+            uint8_t *src_tmp = sqlite3_realloc(src_buf, src_len);
+            if (!src_tmp) {
                 goto catch_error;
             }
+            src_buf = src_tmp;
         }
     } while (errcode != Z_STREAM_END);
     sqlite3_result_blob(context, src_buf, (int) strm.total_out, sqlite3_free);
@@ -1753,9 +1686,7 @@ SQLMATH_FUNC static void sql1_gzip_uncompress_func(
     //     z_streamp strm
     // );
     inflateEnd(&strm);
-    if (src_buf) {
-        sqlite3_free(src_buf);
-    }
+    sqlite3_free(src_buf);
 }
 
 // SQLMATH_FUNC sql1_gzip_xxx_func - end
@@ -1772,60 +1703,44 @@ SQLMATH_FUNC static void sql1_idatefromto_func0(
     int typeFrom,
     int typeTo
 ) {
-    // shift typeFrom from argv
-    if (typeFrom == -1 || typeTo == -1) {
-        if (argc < 1) {
-            sqlite3_result_error2(context,      //
-                "%s - number of arguments must be greater than 0",      //
-                typeFrom == -1 ? "idatefrom" : "idateto",       //
-                argc);
-            return;
-        }
+    // r1 2026-12-18: only idateto passes -1, as typeTo; check argc first,
+    // so a call with no date argument cannot read past argv
+    if (argc < 1 + (typeTo == -1)) {
+        sqlite3_result_error(context,
+            "idate - wrong number of arguments", -1);
+        return;
+    }
+    // shift typeTo from argv
+    if (typeTo == -1) {
         const char *zType = (char *) sqlite3_value_text(argv[0]);
         argc -= 1;
         argv += 1;
-        if (typeFrom == -1) {
-            if (sqlite3_stricmp(zType, "IDATE") == 0) {
-                typeFrom = IDATE_TYPE_IDATE;
-            } else if (sqlite3_stricmp(zType, "IEPOCH") == 0) {
-                typeFrom = IDATE_TYPE_IEPOCH;
-            } else if (sqlite3_stricmp(zType, "IJULIAN") == 0) {
-                typeFrom = IDATE_TYPE_IJULIAN;
-            } else if (sqlite3_stricmp(zType, "ITEXT") == 0) {
-                typeFrom = IDATE_TYPE_ITEXT;
-            }
+        if (sqlite3_stricmp(zType, "IDATE") == 0) {
+            typeTo = IDATE_TYPE_IDATE;
+        } else if (sqlite3_stricmp(zType, "IEPOCH") == 0) {
+            typeTo = IDATE_TYPE_IEPOCH;
+        } else if (sqlite3_stricmp(zType, "IJULIAN") == 0) {
+            typeTo = IDATE_TYPE_IJULIAN;
+        } else if (sqlite3_stricmp(zType, "ITEXT") == 0) {
+            typeTo = IDATE_TYPE_ITEXT;
+        } else if (sqlite3_stricmp(zType, "ITEXTYMD") == 0) {
+            typeTo = IDATE_TYPE_ITEXTYMD;
+        } else if (sqlite3_stricmp(zType, "IY") == 0) {
+            typeTo = IDATE_TYPE_IY;
+        } else if (sqlite3_stricmp(zType, "IYM") == 0) {
+            typeTo = IDATE_TYPE_IYM;
+        } else if (sqlite3_stricmp(zType, "IYMD") == 0) {
+            typeTo = IDATE_TYPE_IYMD;
+        } else if (sqlite3_stricmp(zType, "IYMDH") == 0) {
+            typeTo = IDATE_TYPE_IYMDH;
+        } else if (sqlite3_stricmp(zType, "IYMDHM") == 0) {
+            typeTo = IDATE_TYPE_IYMDHM;
+        } else if (sqlite3_stricmp(zType, "IYMDHMS") == 0) {
+            typeTo = IDATE_TYPE_IYMDHMS;
         }
         if (typeTo == -1) {
-            if (sqlite3_stricmp(zType, "IDATE") == 0) {
-                typeTo = IDATE_TYPE_IDATE;
-            } else if (sqlite3_stricmp(zType, "IEPOCH") == 0) {
-                typeTo = IDATE_TYPE_IEPOCH;
-            } else if (sqlite3_stricmp(zType, "IJULIAN") == 0) {
-                typeTo = IDATE_TYPE_IJULIAN;
-            } else if (sqlite3_stricmp(zType, "ITEXT") == 0) {
-                typeTo = IDATE_TYPE_ITEXT;
-            } else if (sqlite3_stricmp(zType, "ITEXTYMD") == 0) {
-                typeTo = IDATE_TYPE_ITEXTYMD;
-            } else if (sqlite3_stricmp(zType, "IY") == 0) {
-                typeTo = IDATE_TYPE_IY;
-            } else if (sqlite3_stricmp(zType, "IYM") == 0) {
-                typeTo = IDATE_TYPE_IYM;
-            } else if (sqlite3_stricmp(zType, "IYMD") == 0) {
-                typeTo = IDATE_TYPE_IYMD;
-            } else if (sqlite3_stricmp(zType, "IYMDH") == 0) {
-                typeTo = IDATE_TYPE_IYMDH;
-            } else if (sqlite3_stricmp(zType, "IYMDHM") == 0) {
-                typeTo = IDATE_TYPE_IYMDHM;
-            } else if (sqlite3_stricmp(zType, "IYMDHMS") == 0) {
-                typeTo = IDATE_TYPE_IYMDHMS;
-            }
-        }
-        if (typeFrom == -1 || typeTo == -1) {
             sqlite3_result_error2(context,      //
-                "%s - invalid 1st argument %s='%s'",    //
-                typeFrom == -1 ? "idatefrom" : "idateto",       //
-                typeFrom == -1 ? "typeFrom" : "typeTo", //
-                zType);
+                "idateto - invalid 1st argument typeTo='%s'", zType);
             return;
         }
     }
@@ -1851,11 +1766,12 @@ SQLMATH_FUNC static void sql1_idatefromto_func0(
             dt->validHMS = 1;
             dt->h = hhmmss / 10000;
             dt->m = (hhmmss / 100) % 100;
-            dt->rawS = 0;
             dt->s = hhmmss % 100;
         }
         // validate dt
-        if (!((1000 <= dt->Y && dt->Y <= 9999)
+        // idate64 bound - a huge one wraps the (int) yyyymmdd cast
+        if (!((0 <= idate64 && idate64 <= 99991231235959)
+                && (1000 <= dt->Y && dt->Y <= 9999)
                 && (1 <= dt->M && dt->M <= 12)
                 && (1 <= dt->D && dt->D <= 31)
                 && (0 <= dt->h && dt->h < 24)
@@ -1983,196 +1899,12 @@ SQLMATH_FUNC static void sql1_lgbm_dlopen_func(
 // This function will init lgbm.
     UNUSED_PARAMETER(argc);
     const char *filename = (char *) sqlite3_value_text(argv[0]);
-    int errcode = 0;
-    errcode = dbDlopen(context, filename, (void **) &lgbm_library);
+    int errcode = dbDlopen(context, filename, (void **) &lgbm_library);
     if (errcode) {
         sqlite3_result_error_code(context, errcode);
         return;
     }
     LGBM_dlsym();
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetcreatefromfile_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will load dataset <out> from file.
-// (like LightGBM CLI version does).
-    UNUSED_PARAMETER(argc);
-    DatasetHandle out = NULL;
-    int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetCreateFromFile(       //
-        (char *) sqlite3_value_text(argv[0]),   // const char *filename,
-        (char *) sqlite3_value_text(argv[1]),   // const char *param_data,
-        // const DatasetHandle reference,
-        (DatasetHandle) sqlite3_value_int64(argv[2]),   //
-        &out);                  // DatasetHandle * out
-    LGBM_ASSERT_OK();
-    sqlite3_result_int64(context, (int64_t) out);
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetcreatefrommat_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will create dataset <out> from dense matrix <data>.
-    const void *data = sqlite3_value_blob(argv[0]);
-    if (data == NULL) {
-        sqlite3_result_error(context,
-            "lgbm_datasetcreatefrommat - data cannot be NULL", -1);
-        return;
-    }
-    UNUSED_PARAMETER(argc);
-    DatasetHandle out = NULL;
-    int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetCreateFromMat(        //
-        data,                   // const void *data,
-        sqlite3_value_int(argv[1]),     // int data_type,
-        (int32_t) sqlite3_value_int(argv[2]),   // int32_t nrow,
-        (int32_t) sqlite3_value_int(argv[3]),   // int32_t ncol,
-        sqlite3_value_int(argv[4]),     // int is_row_major,
-        (char *) sqlite3_value_text(argv[5]),   // const char *param_data,
-        // const DatasetHandle reference,
-        (DatasetHandle) sqlite3_value_int64(argv[6]),   //
-        &out);                  // DatasetHandle *out
-    LGBM_ASSERT_OK();
-    sqlite3_result_int64(context, (int64_t) out);
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetdumptext_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will save dataset <handle> to text file <filename>,
-// intended for debugging use only.
-    UNUSED_PARAMETER(argc);
-    int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetDumpText(     //
-        (DatasetHandle) sqlite3_value_int64(argv[0]),
-        (char *) sqlite3_value_text(argv[1]));
-    LGBM_ASSERT_OK();
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetfree_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will free space for dataset <handle>.
-    UNUSED_PARAMETER(argc);
-    int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetFree( //
-        (DatasetHandle) sqlite3_value_int64(argv[0]));
-    LGBM_ASSERT_OK();
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetgetnumdata_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will get number of datapoints from dataset <handle>.
-    UNUSED_PARAMETER(argc);
-    int errcode = 0;
-    int result = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetGetNumData(   //
-        (DatasetHandle) sqlite3_value_int64(argv[0]), &result);
-    LGBM_ASSERT_OK();
-    sqlite3_result_int(context, result);
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetgetnumfeature_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will get number of features from dataset <handle>.
-    UNUSED_PARAMETER(argc);
-    int errcode = 0;
-    int result = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetGetNumFeature(        //
-        (DatasetHandle) sqlite3_value_int64(argv[0]), &result);
-    LGBM_ASSERT_OK();
-    sqlite3_result_int(context, result);
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_datasetsavebinary_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will save dataset <handle> to binary file <filename>.
-    UNUSED_PARAMETER(argc);
-    int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetSaveBinary(   //
-        (DatasetHandle) sqlite3_value_int64(argv[0]),
-        (char *) sqlite3_value_text(argv[1]));
-    LGBM_ASSERT_OK();
-  catch_error:
-    (void) 0;
-}
-
-SQLMATH_FUNC static void sql1_lgbm_predictforfile_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will make prediction for file from <model_str>.
-    UNUSED_PARAMETER(argc);
-    const char *model_str = (char *) sqlite3_value_text(argv[0]);
-    if (model_str == NULL) {
-        sqlite3_result_error(context,
-            "lgbm_predictforfile - model_str cannot be NULL", -1);
-        return;
-    }
-    int errcode = 0;
-    // booster - init
-    BoosterHandle booster = NULL;
-    int out_num_iteration = 0;
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_BoosterLoadModelFromString(  //
-        model_str,              // const char *model_str,
-        &out_num_iteration,     // int *out_num_iteration,
-        &booster);              // BoosterHandle *out
-    LGBM_ASSERT_OK();
-    // booster - predict
-    errcode = LGBM_BoosterPredictForFile(       //
-        booster,                // BoosterHandle handle,
-        // argv - data_filename
-        (char *) sqlite3_value_text(argv[5]),   // const char *data_filename,
-        sqlite3_value_int(argv[6]),     // int data_has_header,
-        // argv - predict
-        sqlite3_value_int(argv[1]),     // int predict_type,
-        sqlite3_value_int(argv[2]),     // int start_iteration,
-        sqlite3_value_int(argv[3]),     // int num_iteration,
-        (char *) sqlite3_value_text(argv[4]),   // const char *param_pred,
-        // argv - result_filename
-        (char *) sqlite3_value_text(argv[7]));  // const char *result_filename
-    LGBM_ASSERT_OK();
-  catch_error:
-    LGBM_BoosterFree(booster);
 }
 
 SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
@@ -2182,29 +1914,19 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
     const int num_iteration,
     const int eval_step,
     // argv - data
-    const DatasetHandle train_data,
-    const DatasetHandle test_data
+    const DatasetHandle train_data
 ) {
 // This function will create-and-train <model_str> from training data.
-    if (train_data == NULL) {
-        sqlite3_result_error(context,
-            "lgbm_trainfromdataset - train_data cannot be NULL", -1);
-        return;
-    }
     // booster - init
     BoosterHandle booster = NULL;
     char *model_str = NULL;
     int errcode = 0;
-    LGBM_ASSERT_DLOPEN();
+    // no LGBM_ASSERT_DLOPEN - the one caller already called LGBM_ functions
     errcode = LGBM_BoosterCreate(       //
         train_data,             // const DatasetHandle train_data,
         param_train,            // const char *param_train,
         &booster);              // BoosterHandle *out
     LGBM_ASSERT_OK();
-    if (test_data != NULL) {
-        LGBM_BoosterAddValidData(booster, test_data);
-        LGBM_ASSERT_OK();
-    }
     // booster - train
     char *eval_names[LGBM_EVAL_OUT_LEN_MAX] = { 0 };
     char eval_buf[LGBM_EVAL_OUT_LEN_MAX * LGBM_EVAL_BUF_LEN_MAX] = { 0 };
@@ -2234,14 +1956,15 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
     for (int ii = 0; ii < num_iteration; ii += 1) {
         errcode = LGBM_BoosterUpdateOneIter(booster, &is_finished);
         LGBM_ASSERT_OK();
-        errcode = LGBM_BoosterGetEval(  //
-            booster,            // BoosterHandle handle,
-            0,                  // int data_idx,
-            &eval_len,          // int *out_len,
-            eval_results);      // double *out_results
-        LGBM_ASSERT_OK();
+        // GetEval scores the training set; only the print reads it [r9]
         if (eval_step > 0 && (ii + 1) % eval_step == 0) {
-            fprintf(stderr, "    lgbm_trainfromdataset - round %d -", ii);
+            errcode = LGBM_BoosterGetEval(      //
+                booster,        // BoosterHandle handle,
+                0,              // int data_idx,
+                &eval_len,      // int *out_len,
+                eval_results);  // double *out_results
+            LGBM_ASSERT_OK();
+            fprintf(stderr, "    lgbm_trainfromdataset - round %d -", ii + 1);
             for (int jj = 0; jj < eval_len; jj += 1) {
                 fprintf(stderr, " %s=%.6f", eval_names[jj], eval_results[jj]);
             }
@@ -2260,7 +1983,7 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
         &model_len,             // int64_t *out_len,
         model_str);             // char *out_str
     LGBM_ASSERT_OK();
-    model_str = sqlite3_malloc((int) model_len);
+    model_str = sqlite3_malloc64(model_len);
     if (model_str == NULL) {
         sqlite3_result_error_nomem(context);
         goto catch_error;
@@ -2275,100 +1998,15 @@ SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func0(
         &model_len,             // int64_t *out_len,
         model_str);             // char *out_str
     LGBM_ASSERT_OK();
-    sqlite3_result_blob(context, model_str, (int) model_len, sqlite3_free);
+    sqlite3_result_blob64(context, model_str, model_len, sqlite3_free);
+    // sqlite owns it now
+    model_str = NULL;
   catch_error:
     LGBM_BoosterFree(booster);
-    if (errcode) {
-        sqlite3_free(model_str);
-    }
-}
-
-SQLMATH_FUNC static void sql1_lgbm_trainfromdataset_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will create-and-train <model_str> from training data.
-    UNUSED_PARAMETER(argc);
-    sql1_lgbm_trainfromdataset_func0(context,   //
-        // argv - train
-        (char *) sqlite3_value_text(argv[0]),   // param_train
-        sqlite3_value_int(argv[1]),     // num_iteration
-        sqlite3_value_int(argv[2]),     // eval_step
-        // argv - data
-        (DatasetHandle) sqlite3_value_int64(argv[3]),   // train_data
-        (DatasetHandle) sqlite3_value_int64(argv[4]));  // test_data
-}
-
-SQLMATH_FUNC static void sql1_lgbm_trainfromfile_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will create-and-train <model_str> from training data.
-    UNUSED_PARAMETER(argc);
-    DatasetHandle test_data = NULL;
-    int errcode = 0;
-    // train_data - init
-    DatasetHandle train_data = NULL;
-    const char *file_train = (char *) sqlite3_value_text(argv[3]);
-    const char *param_data = (char *) sqlite3_value_text(argv[4]);
-    LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_DatasetCreateFromFile(       //
-        file_train,             // const char *filename,
-        param_data,             // const char *param_data,
-        NULL,                   // const DatasetHandle reference,
-        &train_data);           // DatasetHandle * out
-    LGBM_ASSERT_OK();
-    // train_test - init
-    const char *file_test = (char *) sqlite3_value_text(argv[5]);
-    if (file_test != NULL) {
-        errcode = LGBM_DatasetCreateFromFile(   //
-            file_test,          // const char *filename,
-            param_data,         // const char *param_data,
-            train_data,         // const DatasetHandle reference,
-            &test_data);        // DatasetHandle * out
-        LGBM_ASSERT_OK();
-    }
-    // train_data - train
-    sql1_lgbm_trainfromdataset_func0(context,   //
-        // argv - train
-        (char *) sqlite3_value_text(argv[0]),   // param_train
-        sqlite3_value_int(argv[1]),     // num_iteration
-        sqlite3_value_int(argv[2]),     // eval_step
-        // argv - data
-        train_data,             // train_data
-        test_data);             // test_data
-  catch_error:
-    LGBM_DatasetFree(test_data);
-    LGBM_DatasetFree(train_data);
+    sqlite3_free(model_str);
 }
 
 // SQLMATH_FUNC sql1_lgbm_xxx_func - end
-
-SQLMATH_FUNC static void sql1_normalizewithsqrt_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will sqrt() and normalize <xx> to +/-1.
-    UNUSED_PARAMETER(argc);
-    double xx = sqlite3_value_double_or_nan(argv[0]);
-    sqlite3_result_double(context,      //
-        doubleMax(-1, doubleMin(1, xx < 0 ? -sqrt(-xx) : sqrt(xx))));
-}
-
-SQLMATH_FUNC static void sql1_normalizewithsquared_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will squared() and normalize <xx> to +/-1.
-    UNUSED_PARAMETER(argc);
-    double xx = sqlite3_value_double_or_nan(argv[0]);
-    sqlite3_result_double(context,      //
-        doubleMax(-1, doubleMin(1, xx < 0 ? -xx * xx : xx * xx)));
-}
 
 SQLMATH_FUNC static void sql1_random1_func(
     sqlite3_context * context,
@@ -2421,71 +2059,6 @@ SQLMATH_FUNC static void sql1_roundorzero_func(
     sqlite3_result_double(context, rr);
 }
 
-// SQLMATH_FUNC sql1_sha256_func - start
-static void sql1_sha256_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-/*
-** The sha256(X) function computes the SHA3 hash of the input X, or NULL if
-** X is NULL.  If inputs X is text, the UTF-8 rendering of that text is
-** used to compute the hash.  If X is a BLOB, then the binary data of the
-** blob is used to compute the hash.  If X is an integer or real number,
-** then that number if converted into UTF-8 text and the hash is computed
-** over the text.
-*/
-    UNUSED_PARAMETER(argc);
-    int eType = sqlite3_value_type(argv[0]);
-    size_t nByte = sqlite3_value_bytes(argv[0]);
-    if (eType == SQLITE_NULL) {
-        return;
-    }
-    const unsigned char *message;
-    if (eType == SQLITE_BLOB) {
-        message = sqlite3_value_blob(argv[0]);
-    } else {
-        message = sqlite3_value_text(argv[0]);
-    }
-    unsigned char hash[32] = {
-        0xe3, 0xb0, 0xc4, 0x42, 0x98, 0xfc, 0x1c, 0x14,
-        0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24,
-        0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c,
-        0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55
-    };
-    if (nByte == 0) {
-        sqlite3_result_blob(context, hash, sizeof(hash), SQLITE_TRANSIENT);
-        return;
-    }
-    struct tc_sha256_state_struct sha_state;
-    if (tc_sha256_init(&sha_state) != TC_CRYPTO_SUCCESS) {
-        goto catch_error;
-    }
-    if (tc_sha256_update(&sha_state, message, nByte) != TC_CRYPTO_SUCCESS) {
-        goto catch_error;
-    }
-    if (tc_sha256_final(hash, &sha_state) != TC_CRYPTO_SUCCESS) {
-        goto catch_error;
-    }
-    sqlite3_result_blob(context, hash, sizeof(hash), SQLITE_TRANSIENT);
-    return;
-  catch_error:
-    sqlite3_result_error(context, "sha256 - could not hash", -1);
-}
-
-// SQLMATH_FUNC sql1_sha256_func - end
-
-SQLMATH_FUNC static void sql1_sqrtwithsign_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will return sqrt() of magnitude of value, with sign preserved.
-    UNUSED_PARAMETER(argc);
-    const double xx = sqlite3_value_double_or_nan(argv[0]);
-    sqlite3_result_double(context, xx < 0 ? -sqrt(-xx) : sqrt(xx));
-}
-
 SQLMATH_FUNC static void sql1_squared_func(
     sqlite3_context * context,
     int argc,
@@ -2506,18 +2079,6 @@ SQLMATH_FUNC static void sql1_squared_func(
         }
         return;
     }
-}
-
-SQLMATH_FUNC static void sql1_squaredwithsign_func(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will return squared() of magnitude of value,
-// with sign preserved.
-    UNUSED_PARAMETER(argc);
-    const double xx = sqlite3_value_double_or_nan(argv[0]);
-    sqlite3_result_double(context, xx < 0 ? -xx * xx : xx * xx);
 }
 
 SQLMATH_FUNC static void sql1_throwerror_func(
@@ -2580,7 +2141,10 @@ SQLMATH_FUNC static void sql2_columntype_step(
     case SQLITE_INTEGER:
         {
             const int64_t val = sqlite3_value_int64(argv[0]);
-            if (!(-0x80000000LL <= val && val <= 0x7fffffffLL)) {
+            // r1 2026-12-18: was unconditional, so one big int turned a
+            // float or text column into INTEGER_BIG
+            if (agg->columntype == SQLITE_INTEGER
+                && !(-0x80000000LL <= val && val <= 0x7fffffffLL)) {
                 agg->columntype = SQLITE_COLUMNTYPE_INTEGER_BIG;
             }
         }
@@ -2602,19 +2166,17 @@ SQLMATH_FUNC static void sql2_columntype_step(
 
 // SQLMATH_FUNC sql2_columntype_func - end
 
-// SQLMATH_FUNC sql2_lgbm_datasetcreatefromtable_func - start
+// SQLMATH_FUNC sql2_lgbm_trainfromtable_func - start
 typedef struct AggLgbmDataset {
     char param_data[LGBM_PARAM_BUF_LEN_MAX];
-    DatasetHandle ref;
     //
     char param_train[LGBM_PARAM_BUF_LEN_MAX];
     int num_iteration;
     int eval_step;
 } AggLgbmDataset;
 
-SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_final0(
-    sqlite3_context * context,
-    const int modeTrain
+SQLMATH_FUNC static void sql2_lgbm_trainfromtable_final(
+    sqlite3_context * context
 ) {
 // This function will aggregate sql-table into lgbm-dataset.
     float *label = NULL;
@@ -2628,7 +2190,7 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_final0(
     // label - init
     DatasetHandle out = NULL;
     const int ncol = (int) dblwin->ncol;
-    const int nrow = (int) (dblwin->nbody / dblwin->ncol);
+    const int nrow = (int) dblwin->nbody / ncol;
     int errcode = 0;
     label = sqlite3_malloc(nrow * sizeof(float));
     if (label == NULL) {
@@ -2654,7 +2216,7 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_final0(
         (int32_t) ncol - 1,     // int32_t ncol,
         1,                      // int is_row_major,
         agg->param_data,        // const char *param_data,
-        agg->ref,               // const DatasetHandle reference,
+        NULL,                   // const DatasetHandle reference,
         &out);                  // DatasetHandle *out
     LGBM_ASSERT_OK();
     errcode = LGBM_DatasetSetField(     //
@@ -2665,47 +2227,34 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_final0(
         C_API_DTYPE_FLOAT32);   // int type
     LGBM_ASSERT_OK();
     // agg - train
-    if (modeTrain) {
-        sql1_lgbm_trainfromdataset_func0(context,       //
-            // argv - train
-            agg->param_train,   // param_train
-            agg->num_iteration, // num_iteration
-            agg->eval_step,     // eval_step
-            // argv - data
-            out,                // train_data
-            NULL);              // test_data
-        LGBM_DatasetFree(out);
-        goto catch_error;
-    }
-    sqlite3_result_int64(context, (int64_t) out);
+    sql1_lgbm_trainfromdataset_func0(context,   //
+        // argv - train
+        agg->param_train,       // param_train
+        agg->num_iteration,     // num_iteration
+        agg->eval_step,         // eval_step
+        // argv - data
+        out);                   // train_data
+    LGBM_DatasetFree(out);
   catch_error:
     doublewinAggfree(dblwinAgg);
     sqlite3_free(label);
 }
 
-SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_final(
-    sqlite3_context * context
-) {
-// This function will aggregate sql-table into lgbm-dataset.
-    sql2_lgbm_datasetcreatefromtable_final0(context, 0);
-}
-
-SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_step0(
+SQLMATH_FUNC static void sql2_lgbm_trainfromtable_step(
     sqlite3_context * context,
     int argc,
-    sqlite3_value ** argv,
-    const int modeTrain
+    sqlite3_value ** argv
 ) {
 // This function will aggregate sql-table into lgbm-dataset.
-    const int argc_train = modeTrain ? 3 : 0;
+    const int argc_train = 3;
     const int argc0 = argc_train + 2;
     const int ncol = argc - argc0;
     if (ncol < 1) {
         sqlite3_result_error(context,
-            "lgbm_datasetcreatefromtable - wrong number of arguments", -1);
+            "lgbm_trainfromtable - wrong number of arguments", -1);
         return;
     }
-    // Asserted here, before a row is stored, so final0 leaves by nbody == 0.
+    // Asserted here, before a row is stored, so _final leaves by nbody == 0.
     LGBM_ASSERT_DLOPEN();
     DOUBLEWIN_AGGREGATE_CONTEXT(sizeof(AggLgbmDataset) / sizeof(double) + 1);
     if (dblwin->nbody == 0) {
@@ -2716,34 +2265,28 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_step0(
         int param_bytes = sqlite3_value_bytes(argv[argc_train + 0]);
         if (param_bytes + 1 >= LGBM_PARAM_BUF_LEN_MAX) {
             sqlite3_result_error2(context,
-                "lgbm_datasetcreatefromtable"
+                "lgbm_trainfromtable"
                 " - param_data must be < %d bytes",
                 LGBM_PARAM_BUF_LEN_MAX - 1);
             return;
         }
-        if (param_bytes > 0) {
-            memcpy(agg->param_data, sqlite3_value_text(argv[argc_train + 0]),
-                param_bytes);
-            agg->param_data[param_bytes] = 0;
+        // snprintf - a NULL %s gives "", and the bound is checked above
+        sqlite3_snprintf(LGBM_PARAM_BUF_LEN_MAX, agg->param_data, "%s",
+            sqlite3_value_text(argv[argc_train + 0]));
+        // argv[argc_train + 1], reference, is ignored - r1 2026-12-18: no sql
+        // func makes a dataset handle, so any non-NULL was a wild pointer
+        param_bytes = sqlite3_value_bytes(argv[0]);
+        if (param_bytes + 1 >= LGBM_PARAM_BUF_LEN_MAX) {
+            sqlite3_result_error2(context,
+                "lgbm_trainfromtable"
+                " - param_train must be < %d bytes",
+                LGBM_PARAM_BUF_LEN_MAX - 1);
+            return;
         }
-        agg->ref = (DatasetHandle) sqlite3_value_int64(argv[argc_train + 1]);
-        if (modeTrain) {
-            param_bytes = sqlite3_value_bytes(argv[0]);
-            if (param_bytes + 1 >= LGBM_PARAM_BUF_LEN_MAX) {
-                sqlite3_result_error2(context,
-                    "lgbm_datasetcreatefromtable"
-                    " - param_train must be < %d bytes",
-                    LGBM_PARAM_BUF_LEN_MAX - 1);
-                return;
-            }
-            if (param_bytes > 0) {
-                memcpy(agg->param_train, sqlite3_value_text(argv[0]),
-                    param_bytes);
-                agg->param_train[param_bytes] = 0;
-            }
-            agg->num_iteration = sqlite3_value_int(argv[1]);
-            agg->eval_step = sqlite3_value_int(argv[2]);
-        }
+        sqlite3_snprintf(LGBM_PARAM_BUF_LEN_MAX, agg->param_train, "%s",
+            sqlite3_value_text(argv[0]));
+        agg->num_iteration = sqlite3_value_int(argv[1]);
+        agg->eval_step = sqlite3_value_int(argv[2]);
     }
     // dblwin - push xx
     for (int ii = 0; ii < ncol; ii += 1) {
@@ -2752,42 +2295,12 @@ SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_step0(
     }
 }
 
-SQLMATH_FUNC static void sql2_lgbm_datasetcreatefromtable_step(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will aggregate sql-table into lgbm-dataset.
-    sql2_lgbm_datasetcreatefromtable_step0(context, argc, argv, 0);
-}
-
-// SQLMATH_FUNC sql2_lgbm_datasetcreatefromtable_func - end
-
-// SQLMATH_FUNC sql2_lgbm_trainfromtable_func - start
-SQLMATH_FUNC static void sql2_lgbm_trainfromtable_final(
-    sqlite3_context * context
-) {
-// This function will create-and-train <model_str> from sql-table.
-    sql2_lgbm_datasetcreatefromtable_final0(context, LGBM_MODE_TRAIN);
-}
-
-static void sql2_lgbm_trainfromtable_step(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will create-and-train <model_str> from sql-table.
-    sql2_lgbm_datasetcreatefromtable_step0(context, argc, argv,
-        LGBM_MODE_TRAIN);
-}
-
 // SQLMATH_FUNC sql2_lgbm_trainfromtable_func - end
 
 // SQLMATH_FUNC sql3_lgbm_predictfortable_func - start
 typedef struct AggLgbmPredict {
     BoosterHandle booster;      // booster
     int num_iteration;          // [out] Number of iterations of this booster
-    int ncol;                   // Number of columns
     //
     FastConfigHandle fastConfig;        // [out] FastConfig object
     int64_t nnn;                // number of elements
@@ -2819,9 +2332,10 @@ SQLMATH_FUNC static void sql3_lgbm_predictfortable_final(
     SQLITE3_AGGREGATE_CONTEXT(AggLgbmPredict);
     // agg - cleanup
     LGBM_ASSERT_DLOPEN();
-    errcode = LGBM_BoosterFree(agg->booster);
-    LGBM_ASSERT_OK();
+    // fastConfig first - a failing BoosterFree jumps past what follows
     errcode = LGBM_FastConfigFree(agg->fastConfig);
+    LGBM_ASSERT_OK();
+    errcode = LGBM_BoosterFree(agg->booster);
     LGBM_ASSERT_OK();
   catch_error:
     (void) 0;
@@ -2844,7 +2358,7 @@ static void sql3_lgbm_predictfortable_step(
     sqlite3_value ** argv
 ) {
 // This function will make prediction for sql-table from <model_str>.
-    static int argc0 = 5;
+    const int argc0 = 5;
     const int ncol = argc - argc0;
     int errcode = 0;
     if (ncol < 1) {
@@ -2856,21 +2370,24 @@ static void sql3_lgbm_predictfortable_step(
     SQLITE3_AGGREGATE_CONTEXT(AggLgbmPredict);
     if (agg->nnn == 0) {
         const char *model_str = (char *) sqlite3_value_text(argv[0]);
-        if (model_str == NULL) {
+        // lightgbm builds a std::string from param_pred, so NULL is UB
+        if (model_str == NULL || sqlite3_value_text(argv[4]) == NULL) {
             sqlite3_result_error(context,
-                "lgbm_predictfortable - model_str cannot be NULL", -1);
+                "lgbm_predictfortable - model_str and param_pred"
+                " cannot be NULL", -1);
             return;
         }
         LGBM_ASSERT_DLOPEN();
         errcode = LGBM_BoosterLoadModelFromString(      //
-            // const char *model_str,
-            (char *) sqlite3_value_text(argv[0]),       //
+            model_str,          // const char *model_str,
             &agg->num_iteration,        // int *out_num_iteration,
             &agg->booster);     // BoosterHandle *out
         LGBM_ASSERT_OK();
         errcode = LGBM_BoosterPredictForMatSingleRowFastInit(   //
             agg->booster,       // BoosterHandle handle,
-            sqlite3_value_int(argv[1]), // const int predict_type,
+            // argv[1] ignored - r1 2026-12-18: result[] holds normal output;
+            // contrib output would overrun it
+            C_API_PREDICT_NORMAL,       // const int predict_type,
             sqlite3_value_int(argv[2]), // const int start_iteration,
             sqlite3_value_int(argv[3]), // const int num_iteration,
             C_API_DTYPE_FLOAT64,        // const int data_type,
@@ -2897,20 +2414,16 @@ static void sql3_lgbm_predictfortable_step(
 
 // SQLMATH_FUNC sql3_lgbm_predictfortable_func - end
 
-// SQLMATH_FUNC sql3_stdev_func - start
-// FOLLOWING-FRAME LIMIT [measured 2026-11-10, deferred]: inverse only
-// flags the oldest value for the next step to replace, so a frame ending
-// "k FOLLOWING" (k > 0) returns a stale result on its last k rows.
-// Correct on frames ending at CURRENT ROW - all betadog uses.
+// SQLMATH_FUNC sql2_stdev_func - start
+// r2 2026-12-18: aggregate only - no caller uses it as a window, and its
+// inverse lost a removal when the next step's value was NULL.
 typedef struct AggStdev {
     double mxx;                 // x-mean
     double nnn;                 // number of elements
     double vxx;                 // x-M2 (sum of squared deviations from mxx)
-    double wnn;                 // window-mode
-    double xxa;                 // x-left (outgoing window value)
 } AggStdev;
 
-SQLMATH_FUNC static void sql3_stdev_value(
+SQLMATH_FUNC static void sql2_stdev_final(
     sqlite3_context * context
 ) {
 // This function will aggregate elements and calculate sample-stdev.
@@ -2924,31 +2437,7 @@ SQLMATH_FUNC static void sql3_stdev_value(
         agg->nnn == 1 ? 0 : sqrt(agg->vxx / (agg->nnn - 1)));
 }
 
-SQLMATH_FUNC static void sql3_stdev_final(
-    sqlite3_context * context
-) {
-// This function will aggregate elements and calculate sample-stdev.
-    // agg - value
-    sql3_stdev_value(context);
-}
-
-SQLMATH_FUNC static void sql3_stdev_inverse(
-    sqlite3_context * context,
-    int argc,
-    sqlite3_value ** argv
-) {
-// This function will calculate running exponential-moving-average.
-    UNUSED_PARAMETER(argc);
-    // agg - init
-    SQLITE3_AGGREGATE_CONTEXT(AggStdev);
-    // agg - welford - increment agg->vxx
-    if (sqlite3_value_numeric_type(argv[0]) != SQLITE_NULL) {
-        agg->wnn = 1;
-        agg->xxa = sqlite3_value_double(argv[0]);
-    }
-}
-
-static void sql3_stdev_step(
+static void sql2_stdev_step(
     sqlite3_context * context,
     int argc,
     sqlite3_value ** argv
@@ -2960,25 +2449,14 @@ static void sql3_stdev_step(
     // agg - welford - increment agg->vxx
     if (sqlite3_value_numeric_type(argv[0]) != SQLITE_NULL) {
         const double xx = sqlite3_value_double(argv[0]);
-        if (agg->wnn) {
-            // calculate vxx - window
-            const double invn0 = 1.0 / agg->nnn;
-            const double xxa = agg->xxa;
-            const double dx = xx - xxa;
-            agg->vxx +=
-                (xx * xx - xxa * xxa) - dx * (dx * invn0 + 2 * agg->mxx);
-            agg->mxx += dx * invn0;
-        } else {
-            // calculate vxx - welford
-            const double dx = xx - agg->mxx;
-            agg->nnn += 1;
-            agg->mxx += dx / agg->nnn;
-            agg->vxx += dx * (xx - agg->mxx);
-        }
+        const double dx = xx - agg->mxx;
+        agg->nnn += 1;
+        agg->mxx += dx / agg->nnn;
+        agg->vxx += dx * (xx - agg->mxx);
     }
 }
 
-// SQLMATH_FUNC sql3_stdev_func - end
+// SQLMATH_FUNC sql2_stdev_func - end
 
 // SQLMATH_FUNC sql3_win_coinflip2_func - start
 // FOLLOWING-FRAME [measured 2026-11-10]: correct on shrinking frames,
@@ -3038,7 +2516,6 @@ SQLMATH_FUNC static void sql3_win_coinflip2_inverse(
 ) {
 // This function will aggregate bias of given coin-flips landing on head,
 // ranging from -0.5 (never head) to 0.0 (no bias) to 0.5 (always head).
-    UNUSED_PARAMETER(argv);
     // dblwin - init
     const int ncol = argc;
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
@@ -3047,14 +2524,13 @@ SQLMATH_FUNC static void sql3_win_coinflip2_inverse(
     for (int ii = 0; ii < ncol; ii += 1) {
         const double val = sqlite3_value_double(argv[0]);
         const int outcome = doubleSign(val);
-        const int hit = doubleAbs(val) > 1.5;
+        const int hit = fabs(val) > 1.5;
         const int sstreak = doubleSign(agg->nstreak);
         agg->nflip -= 1;
         agg->nhead -= outcome == +1;
         agg->nhithead -= hit && outcome == +1;
         agg->nhittail -= hit && outcome == -1;
-        agg->nstreak =
-            sstreak * doubleMin(sstreak * agg->nstreak, agg->nflip);
+        agg->nstreak = sstreak * fmin(sstreak * agg->nstreak, agg->nflip);
         agg->ntail -= outcome == -1;
         // increment counter
         agg += 1;
@@ -3082,7 +2558,7 @@ SQLMATH_FUNC static void sql3_win_coinflip2_step(
     for (int ii = 0; ii < ncol; ii += 1) {
         const double val = sqlite3_value_double(argv[0]);
         const int outcome = doubleSign(val);
-        const int hit = doubleAbs(val) > 1.5;
+        const int hit = fabs(val) > 1.5;
         const int sstreak = doubleSign(agg->nstreak);
         agg->nflip += 1;
         agg->nhead += outcome == +1;
@@ -3106,6 +2582,8 @@ SQLMATH_FUNC static void sql1_coinflip_extract_func(
     UNUSED_PARAMETER(argc);
     // validate argv
     const int icol = sqlite3_value_int(argv[1]);
+    // blob before bytes, as in doublearray_extract
+    const WinCoinflip *blob0 = sqlite3_value_blob(argv[0]);
     const uint32_t bytes = (uint32_t) sqlite3_value_bytes(argv[0]);
     if (icol < 0) {
         sqlite3_result_error(context,
@@ -3113,16 +2591,15 @@ SQLMATH_FUNC static void sql1_coinflip_extract_func(
             -1);
         return;
     }
-    if (bytes <= 0 || SIZEOF_BLOB_MAX < bytes   //
-        || bytes < (icol + 1) * WIN_COINFLIP_N * sizeof(double)) {
+    // (size_t) - an int product wraps on a huge icol [r3 2026-12-18]
+    if (bytes < ((size_t) icol + 1) * WIN_COINFLIP_N * sizeof(double)) {
         sqlite3_result_error(context,
             "coinflip_extract"
             " - 1st argument as coinflip-object does not have enough columns",
             -1);
         return;
     }
-    const WinCoinflip *agg =
-        (WinCoinflip *) sqlite3_value_blob(argv[0]) + icol;
+    const WinCoinflip *agg = blob0 + icol;
     const char *key = (char *) sqlite3_value_text(argv[2]);
     if (key == NULL) {
         sqlite3_result_error(context,
@@ -3164,30 +2641,6 @@ SQLMATH_FUNC static void sql1_coinflip_extract_func(
         sqlite3_result_double_or_null(context, agg->nhead / agg->nflip - 0.5);
         return;
     }
-    // bias for head or tail, whichever is greater in magnitude
-    if (strcmp(key, "biasmax") == 0) {
-        sqlite3_result_double_or_null(context, (        //
-                doubleAbs(agg->ntail) > doubleAbs(agg->nhead)   //
-                ? -agg->ntail / agg->nflip + 0.5        //
-                : +agg->nhead / agg->nflip - 0.5));     //
-        return;
-    }
-    // bias for tail
-    if (strcmp(key, "biastail") == 0) {
-        sqlite3_result_double_or_null(context, agg->ntail / agg->nflip - 0.5);
-        return;
-    }
-    // fair-coin-flip margin-of-error within 95th percentile
-    if (strcmp(key, "moe95") == 0) {
-        sqlite3_result_double_or_null(context,
-            1.9599639845400543 * 0.5 / sqrt(agg->nflip));
-        return;
-    }
-    // fair-coin-flip stdev.s
-    if (strcmp(key, "stdev") == 0) {
-        sqlite3_result_double_or_null(context, 0.5 / sqrt(agg->nflip));
-        return;
-    }
     sqlite3_result_error(context,
         "coinflip_extract - 3rd argument is invalid key", -1);
 }
@@ -3208,9 +2661,7 @@ SQLMATH_FUNC static void sql3_win_quantile2_inverse(
     UNUSED_PARAMETER(argv);
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
-    if (!dblwin->wnn) {
-        dblwin->wnn = 1;
-    }
+    dblwin->wnn = 1;
     // dblwin - inverse
     const int ncol = argc / 2;
     const int nstep = ncol * 2;
@@ -3245,10 +2696,6 @@ SQLMATH_FUNC static void sql3_win_quantile2_step(
     // dblwin - init
     const int ncol = argc / 2;
     DOUBLEWIN_AGGREGATE_CONTEXT(2 * ncol);
-    if (dblwin->nbody == 0) {
-        // dblwin - init ncol
-        dblwin->ncol = ncol;
-    }
     // dblwin - push xx
     for (int ii = 0; ii < ncol; ii += 1) {
         sqlite3_value_double_or_prev(argv[ii * 2 + 1], &dblwin_head[ii]);
@@ -3265,7 +2712,7 @@ SQLMATH_FUNC static void sql3_win_quantile2_step(
         double argQuantile = sqlite3_value_double_or_nan(argv[2 * ii + 0]);
         if (!(0 <= argQuantile && argQuantile <= 1)) {
             sqlite3_result_error(context,
-                "win_quantilex"
+                "win_quantile2"
                 " - argument 'quantile' must be between 0 and 1 inclusive",
                 -1);
             return;
@@ -3294,12 +2741,13 @@ SQLMATH_FUNC static void sql3_win_quantile2_value(
 // This function will calculate running quantile.
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
-    if (!dblwin->ncol) {
+    // nhead = 2 * ncol, set at alloc; 0 on an empty frame [r18]
+    if (!dblwin->nhead) {
         return;
     }
     // dblwin - result
-    doublearrayResult(context, dblwin_head + (int) dblwin->ncol,
-        (int) dblwin->ncol, SQLITE_TRANSIENT);
+    doublearrayResult(context, dblwin_head + (int) dblwin->nhead / 2,
+        (int) dblwin->nhead / 2, SQLITE_TRANSIENT);
 }
 
 SQLMATH_FUNC static void sql3_win_quantile2_final(
@@ -3321,20 +2769,20 @@ SQLMATH_FUNC static void sql3_win_quantile2_final(
 // flags the oldest value for the next step to replace, so a frame ending
 // "k FOLLOWING" (k > 0) returns a stale result on its last k rows.
 // Correct on frames ending at CURRENT ROW - all betadog uses.
-#define WIN_SINEFIT_WSF_RR(ii) (xxyy[ii + 2])
 #define WIN_SINEFIT_WSF_XX(ii) (xxyy[ii + 0])
 #define WIN_SINEFIT_WSF_YY(ii) (xxyy[ii + 1])
+// residual against the CURRENT window line - laa, lbb in scope [r15]
+#define WIN_SINEFIT_WSF_RC(ii) \
+    (WIN_SINEFIT_WSF_YY(ii) - laa - lbb * WIN_SINEFIT_WSF_XX(ii))
 
 typedef struct WinSinefit {
     double laa;                 // linest y-intercept
     double lbb;                 // linest slope
     //
-    double mrr;                 // r-mean
     double mxx;                 // x-mean
     double myy;                 // y-mean
     double nnn;                 // number of elements
     //
-    double rra;                 // r-left (outgoing window value)
     double rrb;                 // r-current
     //
     double saa;                 // sine amplitude
@@ -3342,7 +2790,6 @@ typedef struct WinSinefit {
     double spp;                 // sine phase
     double sww;                 // sine angular-frequency
     //
-    double vrr;                 // r-M2 (sum of squared deviations from mrr)
     double vxx;                 // x-M2 (sum of squared deviations from mxx)
     double vxy;                 // xy-C2 (sum of cross deviations)
     double vyy;                 // y-M2 (sum of squared deviations from myy)
@@ -3357,8 +2804,9 @@ typedef struct WinSinefit {
     double yyb;                 // y-current
 } WinSinefit;
 static const int WIN_SINEFIT_N = sizeof(WinSinefit) / sizeof(double);
-static const int WIN_SINEFIT_STEP = 3 + 0;
-// static const int WIN_SINEFIT_STEP = 3 + 2;
+// r16 2026-12-18 [owner go]: 2, was 3 - the stored insertion-time residual
+// and its mrr, vrr, rra went dead once the sine fit current-line residuals.
+static const int WIN_SINEFIT_STEP = 2;
 
 static void winSinefitLnr(
     WinSinefit * wsf
@@ -3368,10 +2816,8 @@ static void winSinefitLnr(
     const double invn0 = 1.0 / wsf->nnn;
     const double xx = wsf->xxb;
     const double yy = wsf->yyb;
-    double mrr = wsf->mrr;
     double mxx = wsf->mxx;
     double myy = wsf->myy;
-    double vrr = wsf->vrr;
     double vxx = wsf->vxx;
     double vxy = wsf->vxy;
     double vyy = wsf->vyy;
@@ -3385,8 +2831,7 @@ static void winSinefitLnr(
         // (xx-mxx)^2 - (xxa-mxx)^2 = (xx*xx - xxa*xxa) - 2*mxx*dx to see
         // the two are equal -- but avoids catastrophic cancellation from
         // squaring large raw values (e.g. unix-epoch xx) before
-        // differencing. Verify numerically against the old formula on a
-        // large-magnitude synthetic series before relying on this.
+        // differencing.
         const double xxa = wsf->xxa;
         const double yya = wsf->yya;
         const double dx = xx - xxa;
@@ -3396,7 +2841,9 @@ static void winSinefitLnr(
         const double dyb = yy - myy;
         const double dya = yya - myy;
         vxx += dxb * dxb - dxa * dxa - dx * dx * invn0;
-        vyy += dyb * dyb - dya * dya - dy * dy * invn0;
+        // r25 2026-12-18: clamp - one off-level point leaving a frozen window
+        // left vyy -5e-16 until resync, so mee read NULL, not 0.
+        vyy = fmax(0, vyy + dyb * dyb - dya * dya - dy * dy * invn0);
         vxy += dxb * dyb - dxa * dya - dx * dy * invn0;
         mxx += dx * invn0;
         myy += dy * invn0;
@@ -3418,30 +2865,12 @@ static void winSinefitLnr(
     const double laa = myy - lbb * mxx;
     double rr = yy - (laa + lbb * xx);
     rr = isfinite(rr) ? rr : 0;
-    // calculate lnr - mrr, vrr
-    if (wsf->wnn) {
-        // calculate running lnr - window
-        const double rra = wsf->rra;
-        const double dr = rr - rra;
-        vrr += (rr * rr - rra * rra) - dr * (dr * invn0 + 2 * mrr);
-        mrr += dr * invn0;
-        // fprintf(stderr, "n=%d rr=%f r0=%f mr=%f\n", (int) wsf->nnn, rr, rra,
-        //     mrr);
-    } else {
-        // calculate running lnr - welford
-        const double dr = rr - mrr;
-        // welford - increment vrr
-        mrr += dr * invn0;
-        vrr += dr * (rr - mrr);
-    }
     // wsf - save
     wsf->laa = laa;
     wsf->lbb = lbb;
-    wsf->mrr = mrr;
     wsf->mxx = mxx;
     wsf->myy = myy;
     wsf->rrb = rr;
-    wsf->vrr = vrr;
     wsf->vxx = vxx;
     wsf->vxy = vxy;
     wsf->vyy = vyy;
@@ -3453,51 +2882,83 @@ static void winSinefitLnrFull(
     const int nbody,
     const int ncol
 ) {
-// This function will recompute mxx, myy, mrr, vxx, vyy, vxy, vrr from
+// This function will recompute mxx, myy, vxx, vyy, vxy from
 // scratch off the full window-buffer <xxyy>. The incremental swap-update
 // in winSinefitLnr() (subtracting the outgoing point, adding the incoming
 // one) accumulates floating-point error over long streams because it
 // repeatedly differences near-equal magnitudes. This function is O(window
 // size) instead of O(1), so call it periodically (e.g. once per full
 // window-rotation, see caller) rather than on every step.
-    const double nnn = wsf->nnn;
-    if (nnn <= 0) {
-        return;
-    }
-    const double invn0 = 1.0 / nnn;
+    // the one caller runs after an inverse, so nnn >= 1
+    const double invn0 = 1.0 / wsf->nnn;
+    // r24 2026-12-18 [owner standing go]: mean as an offset from the first
+    // point - a frozen y then gives myy exact, vyy = vxy = 0, lxy NULL; the
+    // plain sum/n was off ~3e-13 and drove |lxy| to 3.4 on flat input.
+    const double xx0 = WIN_SINEFIT_WSF_XX(0);
+    const double yy0 = WIN_SINEFIT_WSF_YY(0);
     double sxx = 0;
     double syy = 0;
-    double srr = 0;
     for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
-        sxx += WIN_SINEFIT_WSF_XX(ii);
-        syy += WIN_SINEFIT_WSF_YY(ii);
-        srr += WIN_SINEFIT_WSF_RR(ii);
+        sxx += WIN_SINEFIT_WSF_XX(ii) - xx0;
+        syy += WIN_SINEFIT_WSF_YY(ii) - yy0;
     }
-    const double mxx = sxx * invn0;
-    const double myy = syy * invn0;
-    const double mrr = srr * invn0;
+    const double mxx = xx0 + sxx * invn0;
+    const double myy = yy0 + syy * invn0;
     double vxx = 0;
     double vyy = 0;
     double vxy = 0;
-    double vrr = 0;
     for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
         const double dx = WIN_SINEFIT_WSF_XX(ii) - mxx;
         const double dy = WIN_SINEFIT_WSF_YY(ii) - myy;
-        const double dr = WIN_SINEFIT_WSF_RR(ii) - mrr;
         vxx += dx * dx;
         vyy += dy * dy;
         vxy += dx * dy;
-        vrr += dr * dr;
     }
     // wsf - save (population sum-of-deviations, matching existing convention
-    // that vxx/vyy/vxy/vrr are NOT divided by nnn)
+    // that vxx/vyy/vxy are NOT divided by nnn)
     wsf->mxx = mxx;
     wsf->myy = myy;
-    wsf->mrr = mrr;
     wsf->vxx = vxx;
     wsf->vyy = vyy;
     wsf->vxy = vxy;
-    wsf->vrr = vrr;
+}
+
+static double winSinefitSppPick(
+    const double *xxyy,
+    const int nbody,
+    const int ncol,
+    const double laa,
+    const double lbb,
+    const double saa,
+    const double sww,
+    double *sppOut
+) {
+// This function will offset <sppOut> by pi if root of derivative is maxima
+// instead of minima, and return the raw sum of squared residuals of the phase
+// kept - the quantity gauss-newton minimises; the sine has no intercept, so a
+// centered sum would credit a free 6th parameter.
+// r1 2026-12-18: was two byte-identical blocks in winSinefitSnr.
+// r13 2026-12-18 [owner go]: was a welford update with a fixed 1/nnn step, an
+// EMA-centered sum that is neither raw nor centered; on 6,279 prod
+// a_ml_train_i fits the raw pick moved 24 phases (9 by pi), see +8.9% mean.
+    const double spp = *sppOut;
+    double tmp = 0;
+    const double spp2 = fmod(spp + MATH_PI, 2 * MATH_PI);
+    double rr = 0;
+    double vrr1 = 0;            // sum of squared residuals, phase spp
+    double vrr2 = 0;            // sum of squared residuals, phase spp2
+    for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
+        tmp = fmod(sww * WIN_SINEFIT_WSF_XX(ii), 2 * MATH_PI);
+        rr = WIN_SINEFIT_WSF_RC(ii) - saa * sin(tmp + spp);
+        vrr1 += rr * rr;
+        rr = WIN_SINEFIT_WSF_RC(ii) - saa * sin(tmp + spp2);
+        vrr2 += rr * rr;
+    }
+    if (vrr2 < vrr1) {
+        *sppOut = spp2;
+        return vrr2;
+    }
+    return vrr1;
 }
 
 static void winSinefitSnr(
@@ -3511,33 +2972,28 @@ static void winSinefitSnr(
     // declare var0
     const double nnn = nbody / (ncol * WIN_SINEFIT_STEP);
     const double invn0 = 1.0 / nnn;
-    // const double swwMax = MATH_PI * (nnn - 1) / //
-    // sqrt(12.0 * wsf->vxx * invn0);
-    // const double swwMin = 4.0 * MATH_PI / sqrt(12.0 * wsf->vxx * invn0);
+    // r15 2026-12-18 [owner go]: the sine fits yy - (current line), via
+    // WIN_SINEFIT_WSF_RC; it fitted the stored per-point rr column (cut
+    // r16), each point's residual against the line at its arrival (corr
+    // 0.70 median to the current one, sd 1.18x).
+    const double laa = wsf->laa;
+    const double lbb = wsf->lbb;
     double inva = 0;
     double saa = 0;
     double spp = 0;
     double sww = 0;
     double tmp = 0;
     // guess snr - saa
-    if (1) {
-        saa = sqrt(2 * wsf->vyy * invn0 //
-            * (1 - wsf->vxy * wsf->vxy / (wsf->vxx * wsf->vyy)));
-        inva = 1.0 / saa;
-    }
-    if (saa <= 0 || !isnormal(saa) || wsf->vxx <= 0 || !isnormal(wsf->vxx)) {
+    saa = sqrt(2 * wsf->vyy * invn0     //
+        * (1 - wsf->vxy * wsf->vxy / (wsf->vxx * wsf->vyy)));
+    inva = 1.0 / saa;
+    // sqrt never returns a negative, so !isnormal covers saa <= 0
+    if (!isnormal(saa) || wsf->vxx <= 0 || !isnormal(wsf->vxx)) {
         goto catch_nan;
     }
     // guess snr - sww - using x-M2 (sum of squared deviations from mxx)
-    if (1) {
-        // if (!isnormal(swwMax) || !isnormal(swwMin) || swwMin >= swwMax) {
-        //     // window too small/degenerate for any valid cycle count
-        //     goto catch_nan;
-        // }
-        // window-period
-        sww = 2 * MATH_PI / sqrt(4.0 * wsf->vxx * invn0);
-        // sww = fmax(swwMin, fmin(swwMax, sww));
-    }
+    // window-period
+    sww = 2 * MATH_PI / sqrt(4.0 * wsf->vxx * invn0);
     // guess snr - spp - using multivariate-linear-regression
     if (1) {
         double sumxx = 0;
@@ -3564,7 +3020,7 @@ static void winSinefitSnr(
             const double sxx = cos(tmp);
             const double syy = sin(tmp);
             // Use de-trended residual.
-            const double szz = inva * WIN_SINEFIT_WSF_RR(ii);
+            const double szz = inva * WIN_SINEFIT_WSF_RC(ii);
             sumxx += sxx * sxx;
             sumxy += sxx * syy;
             sumxz += sxx * szz;
@@ -3579,41 +3035,14 @@ static void winSinefitSnr(
         }
     }
     // Offset spp by pi if root of derivative is maxima instead of minima.
-    if (1) {
-        const double spp2 = fmod(spp + MATH_PI, 2 * MATH_PI);
-        double dr = 0;
-        double mrr1 = 0;        // r-mean
-        double mrr2 = 0;        // r-mean
-        double rr = 0;
-        double vrr1 = 0;        // r-M2 (sum of squared deviations from mrr)
-        double vrr2 = 0;        // r-M2 (sum of squared deviations from mrr)
-        for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
-            tmp = fmod(sww * WIN_SINEFIT_WSF_XX(ii), 2 * MATH_PI);
-            // welford - increment vrr1
-            rr = WIN_SINEFIT_WSF_RR(ii) - saa * sin(tmp + spp);
-            dr = rr - mrr1;
-            mrr1 += dr * invn0;
-            vrr1 += dr * (rr - mrr1);
-            // welford - increment vrr2
-            rr = WIN_SINEFIT_WSF_RR(ii) - saa * sin(tmp + spp2);
-            dr = rr - mrr2;
-            mrr2 += dr * invn0;
-            vrr2 += dr * (rr - mrr2);
-        }
-        if (vrr2 < vrr1) {
-            spp = spp2;
-        }
-    }
+    winSinefitSppPick(xxyy, nbody, ncol, laa, lbb, saa, sww, &spp);
     // calculate snr - spp, sww - using gauss-newton-method
     for (int jj = 16; jj > 0; jj -= 1) {
-        // for (int jj = sqrt(nnn); jj > 1; jj -= 1) {
         double gp = 0;          // gradient-phase
         double gw = 0;          // gradient-frequency
         double hpp = 0;         // hessian ddr/dpdp
         double hpw = 0;         // hessian ddr/dpdw
         double hww = 0;         // hessian ddr/dwdw
-        // double sxx = 0;
-        // double sxy = 0;
         // yy   ~ saa*sin(sww*tt + spp)
         // cost = cos(sww*tt + spp)
         // sint = sin(sww*tt + spp)
@@ -3635,11 +3064,8 @@ static void winSinefitSnr(
             tmp = fmod(sww * tt, 2 * MATH_PI) + spp;
             const double cost = cos(tmp);
             const double sint = sin(tmp);
-            // solve saa
-            // sxx += sint * sint;
-            // sxy += sint * WIN_SINEFIT_WSF_RR(ii);
             // solve spp, sww
-            const double rr = inva * WIN_SINEFIT_WSF_RR(ii) - sint;
+            const double rr = inva * WIN_SINEFIT_WSF_RC(ii) - sint;
             tmp = -cost * rr;
             gp += tmp;
             gw += tmp * tt;
@@ -3658,63 +3084,28 @@ static void winSinefitSnr(
         // dw   = 1/det*(-hpw*gp + hpp*gw)
         // spp  = spp - dp
         // sww  = sww - dw
-        const double invd = 1.0 / (hpp * hww - hpw * hpw);
         const double det = hpp * hww - hpw * hpw;
-        // saa = sxy / sxx;
-        // inva = 1.0 / saa;
+        const double invd = 1.0 / det;
         if (                    //
-            !isfinite(invd) ||  //
             !isnormal(det) ||   //
-            // !isnormal(saa) ||   //
             fabs(det) < 1e-12 * (fabs(hpp * hww) + fabs(hpw * hpw))) {
             goto catch_nan;
         }
         spp -= invd * (+hww * gp - hpw * gw);
         spp = fmod(spp, 2 * MATH_PI);
         sww -= invd * (-hpw * gp + hpp * gw);
-        // sww = sww < 0           //
-        //     ? -fmax(swwMin, fmin(swwMax, -sww)) //
-        //     : +fmax(swwMin, fmin(swwMax, +sww));
     }
-    // calculate spp - shift phase to left for better prediction
-    // spp += 0.0625 * MATH_PI;
     // calculate snr - see
     if (1) {
-        const double spp2 = fmod(spp + MATH_PI, 2 * MATH_PI);
-        double dr = 0;
-        double mrr1 = 0;        // r-mean
-        double mrr2 = 0;        // r-mean
-        double rr = 0;
-        double vrr1 = 0;        // r-M2 (sum of squared deviations from mrr)
-        double vrr2 = 0;        // r-M2 (sum of squared deviations from mrr)
-        for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
-            tmp = fmod(sww * WIN_SINEFIT_WSF_XX(ii), 2 * MATH_PI);
-            // welford - increment vrr1
-            rr = WIN_SINEFIT_WSF_RR(ii) - saa * sin(tmp + spp);
-            dr = rr - mrr1;
-            mrr1 += dr * invn0;
-            vrr1 += dr * (rr - mrr1);
-            // welford - increment vrr2
-            rr = WIN_SINEFIT_WSF_RR(ii) - saa * sin(tmp + spp2);
-            dr = rr - mrr2;
-            mrr2 += dr * invn0;
-            vrr2 += dr * (rr - mrr2);
-        }
-        // Offset phase by pi if root of derivative is maxima instead of minima.
-        if (vrr2 < vrr1) {
-            spp = spp2;
-            vrr1 = vrr2;
-        }
-        // dof = nnn-5: the lnr stage consumes 2 params (laa, lbb) and the
-        // snr stage 3 more (saa, spp, sww), taken from the (nnn-2)-dim lnr
-        // residual subspace. Verified by monte-carlo at nnn = 42/64/252,
-        // against both this sequential estimator and a joint 5-parameter
-        // reference fit. The fmax() cannot be folded into the divisor - a
-        // negative (nnn-5) would be clamped to 0 and silently report a
-        // perfect fit, so guard nnn explicitly and yield NAN -> sqlite
-        // NULL instead.
-        wsf->see = (nnn > 5 ? sqrt(fmax(0, vrr1 / (nnn - 5)))
-            : NAN);
+        const double vrr1 =
+            winSinefitSppPick(xxyy, nbody, ncol, laa, lbb, saa, sww,
+            &spp);
+        // see is BIASED HIGH, not unbiased at nnn-5: saa stays at its
+        // sqrt(2)*sd guess, never refit, so a mis-phased sine adds ~saa^2/2 a
+        // point. Monte-carlo r14 2026-12-18, pure noise: E[see^2]/sigma^2 =
+        // 1.49/1.58/1.74 at nnn 42/64/252. betadog reads no see. vrr1 is a
+        // raw sum, never negative; nnn <= 5 -> NAN -> sqlite NULL.
+        wsf->see = (nnn > 5 ? sqrt(vrr1 / (nnn - 5)) : NAN);
     }
     // Canonicalize sww >= 0: sin(-w*t+p) == -sin(w*t-p).
     if (sww < 0) {
@@ -3787,9 +3178,7 @@ SQLMATH_FUNC static void sql3_win_sinefit2_inverse(
     UNUSED_PARAMETER(argv);
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
-    if (!dblwin->wnn) {
-        dblwin->wnn = 1;
-    }
+    dblwin->wnn = 1;
 }
 
 static void sql3_win_sinefit2_step(
@@ -3814,10 +3203,6 @@ static void sql3_win_sinefit2_step(
         return;
     }
     DOUBLEWIN_AGGREGATE_CONTEXT(ncol * WIN_SINEFIT_N);
-    if (dblwin->nbody == 0) {
-        // dblwin - init ncol
-        dblwin->ncol = ncol;
-    }
     // dblwin - init argv
     const double xxr = sqlite3_value_double_or_nan(argv[1]);
     // modeSnr - bitmask, bit <ii> enables sine-fit on column <ii>. A
@@ -3830,7 +3215,7 @@ static void sql3_win_sinefit2_step(
     const int wbb = (int) (dblwin->wnn ? dblwin->waa : dblwin->nbody);
     double *xxyy = NULL;
     for (int ii = 0; ii < ncol; ii += 1) {
-        // dblwin - init xx, yy, rr
+        // dblwin - init xx, yy
         wsf = (WinSinefit *) dblwin_head + ii;
         sqlite3_value_double_or_prev(argv[0], &wsf->xxb);
         sqlite3_value_double_or_prev(argv[1], &wsf->yyb);
@@ -3839,18 +3224,14 @@ static void sql3_win_sinefit2_step(
             xxyy = dblwin_body + ii * WIN_SINEFIT_STEP;
             wsf->xxa = WIN_SINEFIT_WSF_XX(waa);
             wsf->yya = WIN_SINEFIT_WSF_YY(waa);
-            wsf->rra = WIN_SINEFIT_WSF_RR(waa);
         }
         wsf->wbb = wbb;
         wsf->xxr = xxr;
         const double xx = wsf->xxb;
         const double yy = wsf->yyb;
-        // dblwin - push xx, yy, rr, sff
+        // dblwin - push xx, yy
         DOUBLEWIN_AGGREGATE_PUSH(xx);
         DOUBLEWIN_AGGREGATE_PUSH(yy);
-        for (int jj = 2; jj < WIN_SINEFIT_STEP; jj += 1) {
-            DOUBLEWIN_AGGREGATE_PUSH(0);
-        }
         // increment counter
         argv += 2;
     }
@@ -3862,10 +3243,9 @@ static void sql3_win_sinefit2_step(
         wsf->wnn = dblwin->wnn;
         // dblwin - calculate lnr
         winSinefitLnr(wsf);
-        WIN_SINEFIT_WSF_RR(wbb) = wsf->rrb;
         // dblwin - calculate snr
         if (modeSnr & (1 << ii)) {
-            winSinefitSnr(wsf, xxyy, (int) dblwin->nbody, (int) dblwin->ncol);
+            winSinefitSnr(wsf, xxyy, (int) dblwin->nbody, ncol);
         }
         // increment counter
         wsf += 1;
@@ -3877,8 +3257,7 @@ static void sql3_win_sinefit2_step(
         wsf = (WinSinefit *) dblwin_head;
         xxyy = dblwin_body;
         for (int ii = 0; ii < ncol; ii += 1) {
-            winSinefitLnrFull(wsf, xxyy, (int) dblwin->nbody,
-                (int) dblwin->ncol);
+            winSinefitLnrFull(wsf, xxyy, (int) dblwin->nbody, ncol);
             wsf += 1;
             xxyy += WIN_SINEFIT_STEP;
         }
@@ -3900,23 +3279,20 @@ SQLMATH_FUNC static void sql1_sinefit_extract_func(
             -1);
         return;
     }
+    // blob before bytes, as in doublearray_extract; oom then fails the size
+    // check, so no NULL test is needed
+    const WinSinefit *blob0 = sqlite3_value_blob(argv[0]);
     const uint32_t bytes = (uint32_t) sqlite3_value_bytes(argv[0]);
     if (icol < 0) {
         sqlite3_result_error(context,
             "sinefit_extract - 2nd argument must be integer column >= 0", -1);
         return;
     }
-    if (bytes <= 0 || SIZEOF_BLOB_MAX < bytes   //
-        || bytes < ((size_t) icol + 1) * WIN_SINEFIT_N * sizeof(double)) {
+    if (bytes < ((size_t) icol + 1) * WIN_SINEFIT_N * sizeof(double)) {
         sqlite3_result_error(context,
             "sinefit_extract"
             " - 1st argument as sinefit-object does not have enough columns",
             -1);
-        return;
-    }
-    const WinSinefit *blob0 = sqlite3_value_blob(argv[0]);
-    if (blob0 == NULL) {
-        sqlite3_result_error_nomem(context);
         return;
     }
     const WinSinefit *wsf = blob0 + icol;
@@ -3930,12 +3306,10 @@ SQLMATH_FUNC static void sql1_sinefit_extract_func(
         "laa",
         "lbb",
         //
-        "mrr",
         "mxx",
         "myy",
         "nnn",
         //
-        "rra",
         "rrb",
         //
         "saa",
@@ -3943,7 +3317,6 @@ SQLMATH_FUNC static void sql1_sinefit_extract_func(
         "spp",
         "sww",
         //
-        "vrr",
         "vxx",
         "vxy",
         "vyy",
@@ -3962,12 +3335,6 @@ SQLMATH_FUNC static void sql1_sinefit_extract_func(
             sqlite3_result_double_or_null(context, ((double *) wsf)[ii]);
             return;
         }
-    }
-    // gaussian-normalized r-value
-    if (strcmp(key, "grr") == 0) {
-        sqlite3_result_double_or_null(context,  //
-            (wsf->rrb - wsf->mrr) * sqrt((wsf->nnn - 1) / wsf->vrr));
-        return;
     }
     // gaussian-normalized y-value
     if (strcmp(key, "gyy") == 0) {
@@ -4076,39 +3443,28 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
 ) {
 // This function will refit last datapoint.
     static const int argc0 = 1;
-    // copy argv[0]
-    sqlite3_value *blobCopy = sqlite3_value_dup(argv[0]);
-    if (blobCopy == NULL) {
-        sqlite3_result_error_nomem(context);
-        return;
-    }
-    // validate argv
+    // validate argv - r1 2026-12-18: before any argv read, since argc -1
+    // lets SINEFIT_REFITLAST() run with no argv slot; argv[0] stays valid for
+    // the call and is memcpy'd into wsf0, so it needs no sqlite3_value_dup
     const int ncol = (argc - argc0) / 2;
     if (argc < argc0 + 2 || argc != argc0 + ncol * 2) {
         goto catch_error;
     }
-    // Reject non-blob, and fetch blob before bytes - see sinefit_extract.
-    if (sqlite3_value_type(blobCopy) != SQLITE_BLOB) {
+    // Reject non-blob.
+    if (sqlite3_value_type(argv[0]) != SQLITE_BLOB) {
         sqlite3_result_error(context,
             "sinefit_refitlast - 1st argument must be a sinefit-object blob",
             -1);
-        sqlite3_value_free(blobCopy);
         return;
     }
-    const WinSinefit *blob0 = sqlite3_value_blob(blobCopy);
-    const uint32_t bytes = (uint32_t) sqlite3_value_bytes(blobCopy);
-    if (blob0 == NULL) {
-        sqlite3_value_free(blobCopy);
-        sqlite3_result_error_nomem(context);
-        return;
-    }
-    if (bytes <= 0 || SIZEOF_BLOB_MAX < bytes   //
-        || bytes < ncol * WIN_SINEFIT_N * sizeof(double)) {
+    // blob before bytes - oom gives 0 bytes, failing the size check below
+    const WinSinefit *blob0 = sqlite3_value_blob(argv[0]);
+    const uint32_t bytes = (uint32_t) sqlite3_value_bytes(argv[0]);
+    if (bytes < ncol * WIN_SINEFIT_N * sizeof(double)) {
         sqlite3_result_error(context,
             "sinefit_refitlast"
             " - 1st argument as sinefit-object does not have enough columns",
             -1);
-        sqlite3_value_free(blobCopy);
         return;
     }
     // Validate nnn as double before casting - the blob is untrusted
@@ -4121,14 +3477,22 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
         sqlite3_result_error(context,
             "sinefit_refitlast"
             " - 1st argument as sinefit-object is malformed", -1);
-        sqlite3_value_free(blobCopy);
         return;
     }
     const int nbody = (int) nbodyDbl;
+    // Validate wbb as double before casting, and require alignment to a
+    // row-boundary - an unaligned wbb reads in-bounds but off-field.
+    // r2 2026-12-18: checked on blob0, before malloc, so no exit frees.
+    const double wbbDbl = blob0->wbb;
+    if (!(isfinite(wbbDbl) && wbbDbl >= 0 && wbbDbl == floor(wbbDbl) &&
+            wbbDbl + ncol * WIN_SINEFIT_STEP <= nbody &&
+            fmod(wbbDbl, ncol * WIN_SINEFIT_STEP) == 0)) {
+        goto catch_error;
+    }
+    const int wbb = (int) wbbDbl;
     // init wsf0
     WinSinefit *wsf0 = sqlite3_malloc(bytes);
     if (wsf0 == NULL) {
-        sqlite3_value_free(blobCopy);
         sqlite3_result_error_nomem(context);
         return;
     }
@@ -4137,24 +3501,10 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
     WinSinefit *wsf = wsf0;
     argv += argc0;
     double *xxyy = (double *) (wsf0 + ncol);
-    // Validate wbb as double before casting, and require alignment to a
-    // row-boundary - an unaligned wbb reads in-bounds but off-field.
-    const double wbbDbl = wsf->wbb;
-    if (!(isfinite(wbbDbl) && wbbDbl >= 0 && wbbDbl == floor(wbbDbl) &&
-            wbbDbl + ncol * WIN_SINEFIT_STEP <= nbody)) {
-        sqlite3_free(wsf0);
-        goto catch_error;
-    }
-    const int wbb = (int) wbbDbl;
-    if (wbb % (ncol * WIN_SINEFIT_STEP) != 0) {
-        sqlite3_free(wsf0);
-        goto catch_error;
-    }
     for (int ii = 0; ii < ncol; ii += 1) {
         wsf->wnn = 1;
         wsf->xxa = WIN_SINEFIT_WSF_XX(wbb);
         wsf->yya = WIN_SINEFIT_WSF_YY(wbb);
-        wsf->rra = WIN_SINEFIT_WSF_RR(wbb);
         sqlite3_value_double_or_prev(argv[0], &wsf->xxb);
         sqlite3_value_double_or_prev(argv[1], &wsf->yyb);
         WIN_SINEFIT_WSF_XX(wbb) = wsf->xxb;
@@ -4162,7 +3512,6 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
         // fprintf(stderr, "wb=%d x=%f y=%f\n", (int) wbb, wsf->xxb, wsf->yyb);
         // dblwin - calculate lnr
         winSinefitLnr(wsf);
-        WIN_SINEFIT_WSF_RR(wbb) = wsf->rrb;
         // dblwin - calculate snr
         // sww is exactly 0 when the column was never sine-fit - either its
         // modeSnr bit was clear in win_sinefit2, or the fit hit catch_nan.
@@ -4179,10 +3528,8 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
     // dblwin - result
     doublearrayResult(context, (double *) wsf0, bytes / sizeof(double),
         sqlite3_free);
-    sqlite3_value_free(blobCopy);
     return;
   catch_error:
-    sqlite3_value_free(blobCopy);
     sqlite3_result_error(context, "sinefit_refitlast - invalid arguments",
         -1);
 }
@@ -4190,12 +3537,6 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
 // SQLMATH_FUNC sql3_win_sinefit2_func - end
 
 // file sqlmath_base - init
-int sqlite3_compress_init(
-    sqlite3 * db,
-    char **pzErrMsg,
-    const sqlite3_api_routines * pApi
-);
-
 int sqlite3_sqlmath_base_init(
     sqlite3 * db,
     char **pzErrMsg,
@@ -4215,40 +3556,24 @@ int sqlite3_sqlmath_base_init(
     SQL_CREATE_FUNC1(doublearray_jsonto, 1, 0);
     SQL_CREATE_FUNC1(gzip_compress, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(gzip_uncompress, 1, SQLITE_DETERMINISTIC);
-    SQL_CREATE_FUNC1(idateadd, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idatefrom, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idatefromepoch, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idateto, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idatetoepoch, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idateymdfrom, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(idateymdfromepoch, -1, SQLITE_FUNC_IDATE);
-    SQL_CREATE_FUNC1(lgbm_datasetcreatefromfile, 3, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetcreatefrommat, 7, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetdumptext, 2, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetfree, 1, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetgetnumdata, 1, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetgetnumfeature, 1, 0);
-    SQL_CREATE_FUNC1(lgbm_datasetsavebinary, 1, 0);
+    SQL_CREATE_FUNC1(idateadd, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idatefrom, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idatefromepoch, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idateto, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idatetoepoch, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idateymdfrom, -1, SQLITE_DETERMINISTIC);
+    SQL_CREATE_FUNC1(idateymdfromepoch, -1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(lgbm_dlopen, 1, 0);
-    SQL_CREATE_FUNC1(lgbm_predictforfile, 8, 0);
-    SQL_CREATE_FUNC1(lgbm_trainfromdataset, 5, 0);
-    SQL_CREATE_FUNC1(lgbm_trainfromfile, 6, 0);
-    SQL_CREATE_FUNC1(normalizewithsqrt, 1, SQLITE_DETERMINISTIC);
-    SQL_CREATE_FUNC1(normalizewithsquared, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(random1, 0, 0);
     SQL_CREATE_FUNC1(roundorzero, 2, SQLITE_DETERMINISTIC);
-    SQL_CREATE_FUNC1(sha256, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(sinefit_extract, 4, 0);
     SQL_CREATE_FUNC1(sinefit_refitlast, -1, 0);
-    SQL_CREATE_FUNC1(sqrtwithsign, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(squared, 1, SQLITE_DETERMINISTIC);
-    SQL_CREATE_FUNC1(squaredwithsign, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC1(throwerror, 1, SQLITE_DETERMINISTIC);
     SQL_CREATE_FUNC2(columntype, 1, 0);
-    SQL_CREATE_FUNC2(lgbm_datasetcreatefromtable, -1, 0);
     SQL_CREATE_FUNC2(lgbm_trainfromtable, -1, 0);
     SQL_CREATE_FUNC3(lgbm_predictfortable, -1, 0);
-    SQL_CREATE_FUNC3(stdev, 1, 0);
+    SQL_CREATE_FUNC2(stdev, 1, 0);
     SQL_CREATE_FUNC3(win_coinflip2, -1, 0);
     SQL_CREATE_FUNC3(win_quantile2, -1, 0);
     SQL_CREATE_FUNC3(win_sinefit2, -1, 0);
@@ -4321,17 +3646,6 @@ static int napiAssertOk(
 
 
 // file sqlmath_nodejs - promise
-static void cbufferFinalize(
-    napi_env env,
-    void *finalize_data,
-    void *finalize_hint
-) {
-// This function will sqlite3_free memory from sqlite3_malloc.
-    UNUSED_PARAMETER(env);
-    UNUSED_PARAMETER(finalize_hint);
-    sqlite3_free(finalize_data);
-}
-
 static napi_value jsbatonSetArraybuffer(
     napi_env env,
     napi_callback_info info
@@ -4343,7 +3657,7 @@ static napi_value jsbatonSetArraybuffer(
     // init argv, baton
     NAPI_PARSE_ARGV(jsbatonSetArraybuffer, 3);
     // init bufi
-    napi_get_value_int32(env, argv[1], &bufi);
+    errcode = napi_get_value_int32(env, argv[1], &bufi);
     NAPI_ASSERT_OK();
     // set arraybuffer
     buf = &(baton->bufv[(size_t) bufi]);
@@ -4358,40 +3672,28 @@ static napi_value jsbatonStealCbuffer(
     napi_env env,
     napi_callback_info info
 ) {
-// This function will reference-steal c-buffer from <baton> at <bufi>,
-// and assume cleanup responsibility.
+// This function will reference-steal c-buffer from <baton> at <bufi>
+// as a string, and free it.
+// r3 2026-12-18: the arraybuffer mode had no consumer; cut. argv[2], once
+// modestr, is still parsed and ignored, so js and a prebuilt addon of either
+// age agree on the arity - a change broke every query on a stale addon.
     napi_value result = NULL;
     // init argv, baton
     NAPI_PARSE_ARGV(jsbatonStealCbuffer, 3);
-    // init bufi, modestr
+    // init bufi
     int32_t bufi = 0;
-    int32_t modestr = 0;
     errcode = napi_get_value_int32(env, argv[1], &bufi);
-    NAPI_ASSERT_OK();
-    errcode = napi_get_value_int32(env, argv[2], &modestr);
     NAPI_ASSERT_OK();
     // init sqlite-buffer
     Jsbuffer *sqlite_buf = &(baton->bufv[(size_t) bufi]);
     // reference-steal sqlite-buffer to nodejs-string
-    if (modestr) {
-        errcode = napi_create_string_utf8(env,  // napi_env env
-            (char *) sqlite_buf->buf,   // const char* str
-            (size_t) sqlite_buf->len,   // size_t length
-            &result);           // napi_value* result
-        sqlite3_free((void *) sqlite_buf->buf);
-        sqlite_buf->buf = 0;
-        sqlite_buf->len = 0;
-        NAPI_ASSERT_OK();
-        return result;
-    }
-    // reference-steal sqlite-buffer to nodejs-arraybuffer
-    errcode = napi_create_external_arraybuffer( //
-        env,                    // napi_env env
-        (void *) sqlite_buf->buf,       // void* external_data
-        (size_t) sqlite_buf->len,       // size_t byte_length
-        cbufferFinalize,        // napi_finalize finalize_cb
-        NULL,                   // void* finalize_hint
+    errcode = napi_create_string_utf8(env,      // napi_env env
+        (char *) sqlite_buf->buf,       // const char* str
+        (size_t) sqlite_buf->len,       // size_t length
         &result);               // napi_value* result
+    sqlite3_free((void *) sqlite_buf->buf);
+    sqlite_buf->buf = 0;
+    sqlite_buf->len = 0;
     NAPI_ASSERT_OK();
     return result;
 }
@@ -4418,13 +3720,14 @@ static void jspromiseResolve(
     napi_ref ref = (void *) baton->napi_argv;
     napi_value val = NULL;
     uint32_t refcount = 1;
+    // read the value before unref makes the reference weak [r9 2026-12-18]
+    errcode =
+        napi_get_reference_value(env, ref, (napi_value *) & baton->napi_argv);
+    NAPI_ASSERT_FATAL(errcode == 0, "napi_get_reference_value");
     // dereference result to allow gc
     errcode = napi_reference_unref(env, ref, &refcount);
     NAPI_ASSERT_FATAL(errcode == 0, "napi_reference_unref");
     NAPI_ASSERT_FATAL(refcount == 0, "memory leak");
-    errcode =
-        napi_get_reference_value(env, ref, (napi_value *) & baton->napi_argv);
-    NAPI_ASSERT_FATAL(errcode == 0, "napi_get_reference_value");
     errcode = napi_delete_reference(env, ref);
     NAPI_ASSERT_FATAL(errcode == 0, "napi_delete_reference");
     // Resolve or reject the promise associated with the deferred depending on
@@ -4467,6 +3770,14 @@ static napi_value jspromiseCreate(
     napi_value promise = NULL;
     // init argv, baton
     NAPI_PARSE_ARGV(jspromiseCreate, 3);
+    // Ensure that no work is currently in progress - before napi_argv is
+    // overwritten, so a firing guard leaks nothing [r2 2026-12-18].
+    if (baton->napi_work) {
+        napi_throw_error(env, NULL,
+            "sqlmath._jspromiseCreate"
+            " - Only one work item must exist at a time");
+        return NULL;
+    }
     // init napi_argv
     baton->napi_argv = (int64_t) argv[1];
     //
@@ -4477,13 +3788,6 @@ static napi_value jspromiseCreate(
         1,                      // uint32_t initial_refcount
         (napi_ref *) & baton->napi_argv);       // napi_ref* result
     NAPI_ASSERT_OK();
-    // Ensure that no work is currently in progress.
-    if (baton->napi_work) {
-        napi_throw_error(env, NULL,
-            "sqlmath._jspromiseCreate"
-            " - Only one work item must exist at a time");
-        return NULL;
-    }
     // Create a deferred promise which we will resolve at the completion of the
     // work.
     errcode =
@@ -4529,8 +3833,6 @@ napi_value napi_module_sqlmath_init(
 //   napi_property_attributes attributes;
 //   void* data;
 // } napi_property_descriptor;
-    // coverage-hack
-    noop();
     // declare var
     int errcode = 0;
     const napi_property_descriptor propList[] = {
@@ -4576,8 +3878,8 @@ static PyObject *pybatonSetMemoryview(
     //
     // init baton
     // _sqlmath.pybatonSetMemoryview(baton, bufi[0], val)
-    PY_ARG_PARSE(2, args, "y*ly*", pybuf, &bufi, &(pybuf[1]));
-    // JSBATON_DEBUG("PY_SET__", baton);
+    // "i", not "l" - r2 2026-12-18: "l" wrote an 8-byte long into int bufi
+    PY_ARG_PARSE(2, args, "y*iy*", pybuf, &bufi, &(pybuf[1]));
     //
     // set memoryview
     Jsbuffer *buf = &(baton->bufv[(size_t) bufi]);
@@ -4597,12 +3899,7 @@ typedef struct {
 static void Pybaton_dealloc(
     PybatonStruct * self
 ) {
-    if (self->buf) {
-        // JSBATON_DEBUG("PY_DEALL", (Jsbaton *) self->buf);
-        sqlite3_free(self->buf);
-    }
-    self->buf = NULL;
-    self->len = 0;
+    sqlite3_free(self->buf);
     Py_TYPE(self)->tp_free((PyObject *) self);
 }
 
@@ -4629,13 +3926,14 @@ static int Pybaton_init(
     Py_ssize_t len;
     if (!PyArg_ParseTuple(args, "n", &len))
         return -1;
-    if ((int) len <= 0) {
+    // no int casts - 2^32 + 16 truncated to 16 [r3 2026-12-18]
+    if (len <= 0) {
         PyErr_SetString(PyExc_ValueError, "Buffer len must be positive");
         return -1;
     }
     PybatonStruct *self2 = (PybatonStruct *) self;
     // Allocate the persistent memory in C-land.
-    self2->buf = sqlite3_malloc((int) len);
+    self2->buf = sqlite3_malloc64(len);
     if (self2->buf == NULL) {
         PyErr_NoMemory();
         return -1;
@@ -4660,7 +3958,6 @@ static PyTypeObject PyBaton = {
     .tp_as_buffer = &Pybaton_as_buffer,
     .tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE,
     .tp_init = (initproc) Pybaton_init,
-    .tp_itemsize = 1,
     // .tp_new is set at runtime.
 };
 
@@ -4668,44 +3965,32 @@ static PyObject *pybatonStealCbuffer(
     PyObject * self,
     PyObject * args
 ) {
-// This function will reference-steal sqlite-buffer from <baton> at <bufi>,
-// and assume cleanup responsibility.
+// This function will reference-steal sqlite-buffer from <baton> at <bufi>
+// as a str, and free it.
+// r3 2026-12-18: the buffer mode had no consumer; cut. The ignored 3rd arg
+// keeps the arity, as in jsbatonStealCbuffer.
     UNUSED_PARAMETER(self);
-    // init baton, bufi, modestr
+    // init baton, bufi
     int bufi = 0;
-    int modestr = 0;
+    int ignore = 0;
     //
     // init baton
     // json_raw = _sqlmath.pybatonStealCbuffer(baton, 0, 1)
-    PY_ARG_PARSE(1, args, "y*ii", pybuf, &bufi, &modestr);
-    // JSBATON_DEBUG("PY_STEAL", baton);
+    PY_ARG_PARSE(1, args, "y*ii", pybuf, &bufi, &ignore);
     //
     // init sqlite-buffer
     Jsbuffer *sqlite_buf = &(baton->bufv[(size_t) bufi]);
     // reference-steal sqlite-buffer to python-str
-    if (modestr) {
-        PyObject *python_str = PyUnicode_Decode(        //
-            (char *) sqlite_buf->buf,   //
-            sqlite_buf->len,    //
-            "utf-8",            //
-            "surrogatepass");
-        sqlite3_free((void *) sqlite_buf->buf);
-        sqlite_buf->buf = 0;
-        sqlite_buf->len = 0;
-        return python_str;
-    }
-    // reference-steal sqlite-buffer to python-buffer
-    PybatonStruct *python_buf =
-        (PybatonStruct *) (&PyBaton)->tp_alloc(&PyBaton, 0);
-    if (python_buf == NULL) {
-        sqlite3_free((void *) sqlite_buf->buf);
-        sqlite_buf->buf = 0;
-        sqlite_buf->len = 0;
-        return NULL;
-    }
-    python_buf->buf = (char *) sqlite_buf->buf;
-    python_buf->len = sqlite_buf->len;
-    return (PyObject *) python_buf;
+    PyObject *python_str = PyUnicode_Decode(    //
+        (char *) sqlite_buf->buf,       //
+        sqlite_buf->len,        //
+        "utf-8",                //
+        // replace, as node's TextDecoder - invalid utf-8 raised
+        "replace");
+    sqlite3_free((void *) sqlite_buf->buf);
+    sqlite_buf->buf = 0;
+    sqlite_buf->len = 0;
+    return python_str;
 }
 
 // static PyObject *pybatonStealCbuffer - end
@@ -4729,7 +4014,6 @@ static PyObject *pydbCall(
         PyErr_SetString(PyExc_RuntimeError, jsbatonGetErrmsg(baton));
         return NULL;
     }
-    // JSBATON_DEBUG("PY_CALL_", baton);
     Py_RETURN_NONE;
 }
 

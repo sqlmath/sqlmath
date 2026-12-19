@@ -31,35 +31,15 @@ sh jslint_ci.sh shSqlmathUpdate
 /*global FinalizationRegistry*/
 "use strict";
 
-// init debugInline
-const debugInline = (function () {
-    let consoleError = Object;
-    function debug(...argList) {
-
-// This function will print <argList> to stderr and then return <argList>[0].
-
-        consoleError("\n\ndebugInline");
-        consoleError(...argList);
-        consoleError("\n");
-        if (consoleError === Object) {
-            consoleError = console.error;
-        }
-        return argList[0];
-    }
-    return debug;
-}());
-debugInline(); // coverage-hack
 
 const JSBATON_ARGC = 8; //jslint-ignore-line
 const JSBATON_OFFSET_ALL = 512;
 const JSBATON_OFFSET_ARGV = 128;
 const JSBATON_OFFSET_BUFV = 192;
-// const JSBATON_OFFSET_ERRMSG = 48;
 const JSBATON_OFFSET_FUNCNAME = 8;
 const JS_MAX_SAFE_INTEGER = 0x1f_ffff_ffff_ffff;
 const JS_MIN_SAFE_INTEGER = -0x1f_ffff_ffff_ffff;
 const SIZEOF_BLOB_MAX = 1_000_000_000;
-// const SIZEOF_ERRMSG = 80;
 const SIZEOF_FUNCNAME = 16;
 const SQLITE_DATATYPE_BLOB = 0x04;
 const SQLITE_DATATYPE_EXTERNALBUFFER = 0x71;
@@ -70,50 +50,19 @@ const SQLITE_DATATYPE_INTEGER_1 = 0x21;
 const SQLITE_DATATYPE_NULL = 0x05;
 const SQLITE_DATATYPE_TEXT = 0x03;
 const SQLITE_DATATYPE_TEXT_0 = 0x13;
-const SQLITE_RESPONSETYPE_LASTBLOB = 1;
 const SQLITE_RESPONSETYPE_LASTVALUE = 2;
 
 const FILENAME_DBTMP = "/tmp/__dbtmp1"; //jslint-ignore-line
 
-const LGBM_DTYPE_FLOAT32 = 0;           /* float32 (single precision float)*/
-const LGBM_DTYPE_FLOAT64 = 1;           /* float64 (double precision float)*/
-const LGBM_DTYPE_INT32 = 2;             /* int32*/
-const LGBM_DTYPE_INT64 = 3;             /* int64*/
-const LGBM_FEATURE_IMPORTANCE_GAIN = 1; /* Gain type of feature importance*/
-const LGBM_FEATURE_IMPORTANCE_SPLIT = 0;/* Split type of feature importance*/
-const LGBM_MATRIX_TYPE_CSC = 1;         /* CSC sparse matrix type*/
-const LGBM_MATRIX_TYPE_CSR = 0;         /* CSR sparse matrix type*/
-const LGBM_PREDICT_CONTRIB = 3; /* Predict feature contributions (SHAP values)*/
-const LGBM_PREDICT_LEAF_INDEX = 2;      /* Predict leaf index*/
 const LGBM_PREDICT_NORMAL = 0;  /* Normal prediction w/ transform (if needed)*/
-const LGBM_PREDICT_RAW_SCORE = 1;       /* Predict raw score*/
-const SQLITE_OPEN_AUTOPROXY = 0x00000020;       /* VFS only */
 const SQLITE_OPEN_CREATE = 0x00000004;          /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_DELETEONCLOSE = 0x00000008;   /* VFS only */
-const SQLITE_OPEN_EXCLUSIVE = 0x00000010;       /* VFS only */
-const SQLITE_OPEN_FULLMUTEX = 0x00010000;       /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_MAIN_DB = 0x00000100;         /* VFS only */
-const SQLITE_OPEN_MAIN_JOURNAL = 0x00000800;    /* VFS only */
-const SQLITE_OPEN_MEMORY = 0x00000080;          /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_NOFOLLOW = 0x01000000;        /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_NOMUTEX = 0x00008000;         /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_PRIVATECACHE = 0x00040000;    /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_READONLY = 0x00000001;        /* Ok for sqlite3_open_v2() */
 const SQLITE_OPEN_READWRITE = 0x00000002;       /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_SHAREDCACHE = 0x00020000;     /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_SUBJOURNAL = 0x00002000;      /* VFS only */
-const SQLITE_OPEN_SUPER_JOURNAL = 0x00004000;   /* VFS only */
-const SQLITE_OPEN_TEMP_DB = 0x00000200;         /* VFS only */
-const SQLITE_OPEN_TEMP_JOURNAL = 0x00001000;    /* VFS only */
-const SQLITE_OPEN_TRANSIENT_DB = 0x00000400;    /* VFS only */
 const SQLITE_OPEN_URI = 0x00000040;             /* Ok for sqlite3_open_v2() */
-const SQLITE_OPEN_WAL = 0x00080000;             /* VFS only */
 
 const DB_EXEC_PROFILE_DICT = {}; //jslint-ignore-line
 const DB_STATE = {};
-const version = "v2026.11.29";
+const version = "v2026.12.30";
 let DB_EXEC_PROFILE_MODE;
-let DB_EXEC_PROFILE_SQL_LENGTH;
 let IS_BROWSER;
 let SQLMATH_EXE;
 let SQLMATH_NODE;
@@ -121,18 +70,14 @@ let cModule;
 let cModulePath;
 let consoleError = console.error;
 let dbFinalizationRegistry;
-let moduleChildProcess;
 let moduleChildProcessSpawn;
-let moduleCrypto;
 let moduleFs;
-let moduleFsInitResolveList;
 let modulePath;
-let moduleUrl;
 let {
     npm_config_mode_debug,
     npm_config_mode_setup,
     npm_config_mode_test
-} = typeof process === "object" && process?.env;
+} = typeof process === "object" && process.env;
 let sqlMessageDict = {}; // dict of web-worker-callbacks
 let sqlMessageId = 0;
 let sqlWorker;
@@ -187,22 +132,6 @@ function assertJsonEqual(aa, bb, message) {
     }
 }
 
-function assertNumericalEqual(aa, bb, message) {
-
-// This function will assert aa - bb <= Number.EPSILON.
-
-    assertOrThrow(aa, "value cannot be 0 or falsy");
-    if (!(Math.abs((aa - bb) / Math.max(aa, bb)) <= 256 * Number.EPSILON)) {
-        throw new Error(
-            JSON.stringify(aa) + " != " + JSON.stringify(bb) + (
-                message
-                ? " - " + message
-                : ""
-            )
-        );
-    }
-}
-
 function assertOrThrow(condition, message) {
 
 // This function will throw <message> if <condition> is falsy.
@@ -216,118 +145,54 @@ function assertOrThrow(condition, message) {
     }
 }
 
-async function childProcessSpawn2(command, args, option) {
+async function childProcessSpawn2(command, args, {
+    modeDebug
+}) {
 
-// This function will run child_process.spawn as a promise.
+// This function will run child_process.spawn as a promise, with stdout and
+// stderr inherited, and throw on a nonzero exitCode.
+// r2 2026-12-18: the assert moved here; configure's caller dropped it.
+// REVIEWED 2026-12-18 r1: modeCapture, its pipes and the reject-on-exitCode
+// arm cut; no caller read stdout or stderr, and ciBuildExt's assert on the
+// build exitCode was unreachable while a nonzero exit rejected first.
 
-    return await new Promise(function (resolve, reject) {
-        let bufList = [[], [], []];
-        let child;
-        let {
-            modeCapture,
-            modeDebug,
-            stdio = []
-        } = option;
-        if (modeDebug) {
-            consoleError(
-                `childProcessSpawn2 - ${command} ${JSON.stringify(args)}`
-            );
-        }
-        child = moduleChildProcessSpawn(
-            command,
-            args,
-            Object.assign({}, option, {
-                stdio: [
-                    "ignore",
-                    (
-                        modeCapture
-                        ? "pipe"
-                        : stdio[1]
-                    ),
-                    (
-                        modeCapture
-                        ? "pipe"
-                        : stdio[2]
-                    )
-                ]
-            })
+    let exitCode;
+    if (modeDebug) {
+        consoleError(
+            `childProcessSpawn2 - ${command} ${JSON.stringify(args)}`
         );
-        if (modeCapture) {
-            [
-                child.stdin, child.stdout, child.stderr
-            ].forEach(function (pipe, ii) {
-                if (ii === 0) {
-                    return;
-                }
-                pipe.on("data", function (chunk) {
-                    bufList[ii].push(chunk);
-                    if (stdio[ii] !== "ignore") {
-                        switch (ii) {
-                        case 1:
-                            process.stdout.write(chunk);
-                            break;
-                        case 2:
-                            process.stderr.write(chunk);
-                            break;
-                        }
-                    }
-                });
-            });
-        }
-        child.on("exit", function (exitCode) {
-            let resolve0 = resolve;
-            let stderr;
-            let stdout;
-            // coverage-hack
-            if (exitCode || npm_config_mode_test) {
-                resolve = reject;
-            }
-            // coverage-hack
-            if (npm_config_mode_test) {
-                resolve = resolve0;
-            }
-            [
-                stdout, stderr
-            ] = bufList.slice(1).map(function (buf) {
-                return (
-                    typeof modeCapture === "string"
-                    ? Buffer.concat(buf).toString(modeCapture)
-                    : Buffer.concat(buf)
-                );
-            });
-            resolve([
-                exitCode, stdout, stderr
-            ]);
-        });
+    }
+    exitCode = await new Promise(function (resolve) {
+        moduleChildProcessSpawn(command, args, {
+            stdio: ["ignore", 1, 2]
+        // error - a failed spawn rejects by the assert below, not uncaught
+        }).on("error", resolve).on("exit", resolve);
     });
+    assertOrThrow(
+        // === 0 - a signal-killed child exits with code null
+        exitCode === 0,
+        `childProcessSpawn2 - ${command} exitCode=${exitCode}`
+    );
 }
 
-async function ciBuildExt({
-    process
-}) {
+async function ciBuildExt() {
 
 // This function will build sqlmath from c.
 
     let binNodegyp;
-    let exitCode;
     binNodegyp = modulePath.resolve(
-        modulePath.dirname(process.execPath || ""),
+        modulePath.dirname(process.execPath),
         "node_modules/npm/node_modules/node-gyp/bin/node-gyp.js"
     ).replace("/bin/node_modules/", "/lib/node_modules/");
-    if (!noop(
-        await fsExistsUnlessTest(cModulePath)
-    )) {
+    if (!await fsExistsUnlessTest(cModulePath)) {
         await ciBuildExt1NodejsConfigure({
-            binNodegyp,
-            process
+            binNodegyp
         });
     }
     consoleError(
         `ciBuildExt2Nodejs - linking lib ${modulePath.resolve(cModulePath)}`
     );
-    [
-        exitCode
-    ] = await childProcessSpawn2(
+    await childProcessSpawn2(
         "sh",
         [
             "-c",
@@ -341,14 +206,12 @@ async function ciBuildExt({
 )
             `)
         ],
-        {modeDebug: npm_config_mode_debug, stdio: ["ignore", 1, 2]}
+        {modeDebug: npm_config_mode_debug}
     );
-    assertOrThrow(!exitCode, `ciBuildExt - exitCode=${exitCode}`);
 }
 
 async function ciBuildExt1NodejsConfigure({
     binNodegyp
-    // process
 }) {
 
 // This function will setup posix/win32 env for building c-extension.
@@ -474,7 +337,7 @@ async function ciBuildExt1NodejsConfigure({
 )
             `)
         ],
-        {modeDebug: npm_config_mode_debug, stdio: ["ignore", 1, 2]}
+        {modeDebug: npm_config_mode_debug}
     );
 }
 
@@ -482,40 +345,22 @@ function csvFromListofList({
     colList,
     rowList
 }) {
-// this function will convert json <rowList> to csv with given <colList>
-    let data = JSON.stringify([[colList], rowList].flat(), undefined, 1);
-    // convert data to csv
-    data = data.replace((
-        /\n  /g
-    ), "");
-    data = data.replace((
-        /\n \[/g
-    ), "");
-    data = data.replace((
-        /\n \],?/g
-    ), "\r\n");
-    data = data.slice(1, -2);
-    // sqlite-strings are c-strings which should never contain null-char
-    data = data.replace((
-        /\u0000/g
-    ), "");
-    // hide double-backslash `\\\\` as null-char
-    data = data.replace((
-        /\\\\/g
-    ), "\u0000");
-    // escape double-quote `\\"` to `""`
-    data = data.replace((
-        /\\"/g
-    ), "\"\"");
-    // replace newline with space
-    data = data.replace((
-        /\\r\\n|\\r|\\n/g
-    ), " ");
-    // restore double-backslash `\\\\` from null-char
-    data = data.replace((
-        /\u0000/g
-    ), "\\\\");
-    return data;
+// This function will convert json <rowList> to csv with given <colList>.
+// r2 2026-12-18: per-cell quoting; the json-text replace chain leaked
+// escapes such as tab as literal "\t".
+// NULL -> empty cell, "" -> quoted, as sqlite3 -csv and postgres COPY
+// [owner 2026-12-18]; join() writes undefined as "".
+    return [colList, ...rowList].map(function (row) {
+        return row.map(function (val) {
+            return (
+                typeof val === "string"
+                ? "\"" + val.replace((
+                    /\r\n|\r|\n/g
+                ), " ").replaceAll("\"", "\"\"") + "\""
+                : JSON.stringify(val ?? undefined)
+            );
+        }).join(",");
+    }).join("\r\n") + "\r\n";
 }
 
 function csvToListofList({
@@ -586,8 +431,10 @@ function csvToListofList({
     csv = csv.trimEnd().replace((
         /\r\n?/gu
     ), "\n") + "\n";
+    // s flag - without it . stops at U+2028, and exec skips the text
+    // before it [r4 2026-12-18]
     rgx = (
-        /(.*?)(""|"|,|\n)/gu
+        /(.*?)("|,|\n)/gsu
     );
     rowList = [];
     // reset row
@@ -595,77 +442,39 @@ function csvToListofList({
     val = "";
     while (true) {
         match = rgx.exec(csv);
+        // csv ends in "\n", so no match leaves row empty unless a quote is open
+        // r1 2026-12-18: was a TypeError on match[1], or a silent [].
         if (!match) {
-// 2.  The last record in the file may or may not have an ending line
-//     break.  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx
-            if (!row.length) {
-                break;
-            }
-            // // if eof missing crlf, then mock it
-            // rgx.lastIndex = csv.length;
-            // match = [
-            //     "\n", "", "\n"
-            // ];
+            assertOrThrow(!quote, "csvToListofList - unterminated quote");
+            break;
         }
-        // build val
+        // build val; rfc numbers refer to the header above
         val += match[1];
         if (match[2] === "\"") {
-// 5.  Each field may or may not be enclosed in double quotes (however
-//     some programs, such as Microsoft Excel, do not use double quotes
-//     at all).  If fields are not enclosed with double quotes, then
-//     double quotes may not appear inside the fields.  For example:
-//     "aaa","bbb","ccc" CRLF
-//     zzz,yyy,xxx
+            // rfc 5 and 7 - a quote right after a closing quote is literal
+            // r2 2026-12-18: was a "" token, dropped outside a quote, so
+            // a cell starting with a quote lost it
+            val += (
+                (quote === false && !match[1])
+                ? "\""
+                : ""
+            );
             quote = !quote;
         } else if (quote) {
-// 7.  If double-quotes are used to enclose fields, then a double-quote
-//     appearing inside a field must be escaped by preceding it with
-//     another double quote.  For example:
-//     "aaa","b""bb","ccc"
-            if (match[2] === "\"\"") {
-                val += "\"";
-// 6.  Fields containing line breaks (CRLF), double quotes, and commas
-//     should be enclosed in double-quotes.  For example:
-//     "aaa","b CRLF
-//     bb","ccc" CRLF
-//     zzz,yyy,xxx
-            } else {
-                val += match[2];
+            // rfc 6
+            val += match[2];
+        } else {
+            // rfc 4 - delimit val at "," or "\n", the only others matched
+            row.push(val);
+            val = "";
+            quote = undefined;
+            if (match[2] === "\n") {
+                // rfc 1 - append row
+                rowList.push(row);
+                row = [];
             }
-        } else if (match[2] === ",") {
-// 4.  Within the header and each record, there may be one or more
-//     fields, separated by commas.  Each line should contain the same
-//     number of fields throughout the file.  Spaces are considered part
-//     of a field and should not be ignored.  The last field in the
-//     record must not be followed by a comma.  For example:
-//     aaa,bbb,ccc
-            // delimit val
-            row.push(val);
-            val = "";
-        } else if (match[2] === "\n") {
-// 1.  Each record is located on a separate line, delimited by a line
-//     break (CRLF).  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx CRLF
-            // delimit val
-            row.push(val);
-            val = "";
-            // append row
-            rowList.push(row);
-            // reset row
-            row = [];
         }
     }
-    // // append val
-    // if (val) {
-    //     row.push(val);
-    // }
-    // // append row
-    // if (row.length) {
-    //     rowList.push(row);
-    // }
     return rowList;
 }
 
@@ -690,9 +499,10 @@ async function dbCallAsync(baton, argList, mode, db) {
             db.busy >= 0,
             `dbCallAsync - invalid db.busy = ${db.busy}`
         );
-        db.ii = (db.ii + 1) % db.connPool.length;
-        db.ptr = db.connPool[db.ii][0];
-        assertOrThrow(db.ptr, `dbCallAsync - db is closed - ${db.filename}`);
+        assertOrThrow(
+            db.ptrBox[0],
+            `dbCallAsync - db is closed - ${db.filename}`
+        );
         // increment db.busy
         db.busy += 1;
         // init profileObj
@@ -711,7 +521,7 @@ async function dbCallAsync(baton, argList, mode, db) {
             sql = sql.replace((/(\S{16})\S+/g), "$1");
             // sql-hash - remove whitespace
             sql = sql.replace((/\s+/g), " ");
-            sql = sql.trim().slice(0, DB_EXEC_PROFILE_SQL_LENGTH);
+            sql = sql.trim().slice(0, 256);
             DB_EXEC_PROFILE_DICT[sql] = DB_EXEC_PROFILE_DICT[sql] || {
                 busy: 0,
                 count: 0,
@@ -727,7 +537,7 @@ async function dbCallAsync(baton, argList, mode, db) {
             return await dbCallAsync(
                 baton,
                 [
-                    db.ptr,
+                    db.ptrBox[0],
                     ...argList.slice(1)
                 ],
                 undefined,
@@ -736,18 +546,10 @@ async function dbCallAsync(baton, argList, mode, db) {
         } finally {
             // decrement db.busy
             db.busy -= 1;
-            assertOrThrow(
-                db.busy >= 0,
-                `dbCallAsync - invalid db.busy = ${db.busy}`
-            );
             // update profileObj
             if (profileObj) {
                 // decrement profileObj.busy
                 profileObj.busy -= 1;
-                assertOrThrow(
-                    profileObj.busy >= 0,
-                    `dbCallAsync - invalid profileObj.busy = ${profileObj.busy}`
-                );
                 if (profileObj.busy === 0) {
                     profileObj.timeElapsed += Date.now() - profileStart;
                 }
@@ -758,7 +560,7 @@ async function dbCallAsync(baton, argList, mode, db) {
     argList = [...argList];
     assertOrThrow(
         argList.length <= JSBATON_ARGC,
-        `dbCallAsync - argList.length must be less than than ${JSBATON_ARGC}`
+        `dbCallAsync - argList.length must be at most ${JSBATON_ARGC}`
     );
     // pad argList to length JSBATON_ARGC
     while (argList.length < JSBATON_ARGC) {
@@ -766,9 +568,7 @@ async function dbCallAsync(baton, argList, mode, db) {
     }
     // serialize js-value to c-value
     argList = argList.map(function (val, argi) {
-        if (val === null || val === undefined) {
-            val = 0;
-        }
+        val = val ?? 0;
         switch (typeof val) {
         case "bigint":
         case "boolean":
@@ -792,32 +592,16 @@ async function dbCallAsync(baton, argList, mode, db) {
             assertInt64(val);
             baton.setBigInt64(JSBATON_OFFSET_ARGV + argi * 8, val, true);
             return val;
-        // case "object":
-        //     break;
         case "string":
-            baton = jsbatonSetValue(baton, argi, (
-                val.endsWith("\u0000")
-                ? val
-                // append null-terminator to string
-                : val + "\u0000"
-            ));
+            // append null-terminator; c stops at the first
+            baton = jsbatonSetValue(baton, argi, val + "\u0000");
             return;
         }
-        assertOrThrow(
-            !ArrayBuffer.isView(val) || val.byteOffset === 0,
-            (
-                "dbCallAsync - argList cannot contain arraybuffer-views" +
-                " with non-zero byteOffset"
-            )
-        );
+        // a view is not an external buffer, so it throws below
         if (isExternalBuffer(val)) {
             return val;
         }
         throw new Error(`dbCallAsync - invalid arg-type "${typeof val}"`);
-    });
-    // assert byteOffset === 0
-    [baton, ...argList].forEach(function (arg) {
-        assertOrThrow(!ArrayBuffer.isView(arg) || arg.byteOffset === 0, arg);
     });
     // extract funcname
     funcname = new TextDecoder().decode(
@@ -888,33 +672,21 @@ async function dbCloseAsync(db) {
 
 // This function will close sqlite-database-connection <db>.
 
+    let ptr;
     // prevent segfault - do not close db if actions are pending
     assertOrThrow(
         db.busy === 0,
         `dbCloseAsync - cannot close db with ${db.busy} actions pending`
     );
-    // cleanup connPool
-    await Promise.all(db.connPool.map(async function (ptr) {
-        let val = ptr[0];
-        ptr[0] = 0n;
-        await dbCallAsync(
-            jsbatonCreate("_dbClose"),
-            [
-                val,
-                db.filename
-            ]
-        );
-    }));
-}
-
-function dbExecAndReturnLastBlob(option) {
-
-// This function will exec <sql> in <db>,
-// and return last-value retrieved from execution as raw blob/buffer.
-
-    return dbExecAsync(Object.assign({
-        responseType: "lastblob"
-    }, option));
+    ptr = db.ptrBox[0];
+    db.ptrBox[0] = 0n;
+    await dbCallAsync(
+        jsbatonCreate("_dbClose"),
+        [
+            ptr,
+            db.filename
+        ]
+    );
 }
 
 async function dbExecAndReturnLastRow(option) {
@@ -966,28 +738,14 @@ async function dbExecAsync({
     if (modeNoop) {
         return;
     }
-    if (bindByKey) {
-        Object.entries(bindList).forEach(function ([key, val]) {
+    // one loop - entries of an array are index-ordered and skip holes, as
+    // forEach does [r9 2026-12-18]
+    Object.entries(bindList).forEach(function ([key, val]) {
+        if (bindByKey) {
             baton = jsbatonSetValue(baton, undefined, `:${key}\u0000`);
-            baton = jsbatonSetValue(
-                baton,
-                undefined,
-                val,
-                bufi,
-                referenceList
-            );
-        });
-    } else {
-        bindList.forEach(function (val) {
-            baton = jsbatonSetValue(
-                baton,
-                undefined,
-                val,
-                bufi,
-                referenceList
-            );
-        });
-    }
+        }
+        baton = jsbatonSetValue(baton, undefined, val, bufi, referenceList);
+    });
     [
         baton, ...result
     ] = await dbCallAsync(
@@ -998,38 +756,25 @@ async function dbExecAsync({
             // 1. sql
             String(sql) + "\n;\nPRAGMA noop",
             // 2. bindList.length
-            (
-                bindByKey
-                ? Object.keys(bindList).length
-                : bindList.length
-            ),
+            Object.keys(bindList).length,
             // 3. bindByKey
             bindByKey,
             // 4. responseType
             (
-                responseType === "lastblob"
-                ? SQLITE_RESPONSETYPE_LASTBLOB
-                : responseType === "lastvalue"
+                responseType === "lastvalue"
                 ? SQLITE_RESPONSETYPE_LASTVALUE
                 : 0
             )
         ],
         "modeDbExec"
     );
+    // 1 is ignored; kept so a prebuilt addon of either age works.
+    // if-shape, not a ternary: node runs every line [owner 2026-12-18]
     result = result[0];
     if (!IS_BROWSER) {
-        result = cModule._jsbatonStealCbuffer(
-            baton.buffer,
-            0,
-            Number(
-                responseType !== "arraybuffer" && responseType !== "lastblob"
-            )
-        );
+        result = cModule._jsbatonStealCbuffer(baton.buffer, 0, 1);
     }
     switch (responseType) {
-    case "arraybuffer":
-    case "lastblob":
-        break;
     case "lastvalue":
     case "list":
         result = jsonParseArraybuffer(result);
@@ -1050,10 +795,8 @@ async function dbExecAsync({
 }
 
 function dbExecProfile({
-    limit = 20,
     lineLength = 80,
-    modeInit,
-    sqlLength = 256
+    modeInit
 }) {
 
 // This function will profile dbExecAsync.
@@ -1061,10 +804,8 @@ function dbExecProfile({
     let result;
     if (modeInit && !DB_EXEC_PROFILE_MODE) {
         DB_EXEC_PROFILE_MODE = Date.now();
-        DB_EXEC_PROFILE_SQL_LENGTH = sqlLength;
         process.on("exit", function () {
             console.error(dbExecProfile({
-                limit,
                 lineLength
             }));
         });
@@ -1074,7 +815,7 @@ function dbExecProfile({
     result.sort(function (aa, bb) {
         return ((bb.timeElapsed - aa.timeElapsed) || (bb.count - aa.count));
     });
-    result = result.slice(0, limit).map(function ({
+    result = result.slice(0, 20).map(function ({
         count,
         sql,
         timeElapsed
@@ -1137,7 +878,7 @@ async function dbFileLoadAsync({
         filename2 = filename;
         filename = modulePath.join(
             modulePath.dirname(filename),
-            `.dbFileSaveAsync.${moduleCrypto.randomUUID()}`
+            `.dbFileSaveAsync.${crypto.randomUUID()}`
         );
         try {
             await _dbFileLoad();
@@ -1148,7 +889,7 @@ async function dbFileLoadAsync({
     } else {
         await _dbFileLoad();
     }
-    return dbData[1 + 0];
+    return dbData[1];
 }
 
 async function dbFileSaveAsync({
@@ -1181,10 +922,7 @@ async function dbNoopAsync(...argList) {
 
 async function dbOpenAsync({
     afterFinalization,
-    filename = ":memory:",
-    flags,
-    threadCount = 1,
-    timeoutBusy = 5000
+    filename = ":memory:"
 }) {
 
 // This function will open and return sqlite-database-connection <db>.
@@ -1195,46 +933,47 @@ async function dbOpenAsync({
 //   int flags,              /* Flags */
 //   const char *zVfs        /* Name of VFS module to use */
 // );
-    let connPool;
-    let db = {busy: 0, filename, ii: 0};
+    // r2 2026-12-18: one handle; threadCount and its round-robin pool had
+    // no caller. ptrBox is shared with the finalizer, which must not hold db.
+    let db = {busy: 0, filename};
+    let ptr;
     assertOrThrow(typeof filename === "string", `invalid filename ${filename}`);
-    connPool = await Promise.all(Array.from(new Array(
-        threadCount
-    ), async function () {
-        let [ptr] = await dbCallAsync(
-            jsbatonCreate("_dbOpen"),
-            [
-                // 0. const char *filename,   Database filename (UTF-8)
-                filename,
-                // 1. sqlite3 **ppDb,         OUT: SQLite db handle
-                undefined,
-                // 2. int flags,              Flags
-                flags ?? (
-                    SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI
-                ),
-                // 3. int timeoutBusy
-                timeoutBusy
-            ]
+    [ptr] = await dbCallAsync(
+        jsbatonCreate("_dbOpen"),
+        [
+            // 0. const char *filename,   Database filename (UTF-8)
+            filename,
+            // 1. sqlite3 **ppDb,         OUT: SQLite db handle
+            undefined,
+            // 2. int flags,              Flags
+            SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
+            // 3. int timeoutBusy
+            5000
+        ]
+    );
+    db.ptrBox = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
+    dbFinalizationRegistry.register(db, {afterFinalization, ptr: db.ptrBox});
+    if (!IS_BROWSER) {
+        // LGBM_DLOPEN, once; r2 2026-12-18: init holds the promise, so a
+        // concurrent open waits for the load instead of racing past it
+        let libLgbm = (
+            `${import.meta.dirname}/sqlmath/lib_lightgbm_` +
+            libPlatformArchExt()
         );
-        ptr = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
-        dbFinalizationRegistry.register(db, {afterFinalization, ptr});
-        return ptr;
-    }));
-    db.connPool = connPool;
-    if (!IS_BROWSER && !DB_STATE.init) {
-        // LGBM_DLOPEN
-        let libLgbm = `lib_lightgbm_${libPlatformArchExt()}`;
-        DB_STATE.init = true;
-        libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
-        await moduleFs.promises.access(libLgbm).then(async function () {
+        DB_STATE.init ??= moduleFs.promises.access(
+            libLgbm
+        ).then(async function () {
             await dbExecAsync({
+                // bound - a quote in the install path broke the literal
+                bindList: [libLgbm],
                 db,
-                sql: (`
-SELECT LGBM_DLOPEN('${libLgbm}');
-                `)
+                sql: "SELECT LGBM_DLOPEN(?);"
             });
             DB_STATE.lgbm = true;
-        }).catch(noop);
+        // r1 2026-12-18: reject handler covers only a missing lib, so a
+        // failing LGBM_DLOPEN surfaces here, as in the python mirror
+        }, noop);
+        await DB_STATE.init;
     }
     return db;
 }
@@ -1263,7 +1002,9 @@ async function dbTableImportAsync({
         break;
     case "tsv":
         rowList = [];
-        textData.trimEnd().replace((/.+/g), function (line) {
+        // [^\n\r] - . also splits at U+2028, unlike python [r4 2026-12-18]
+        // no trimEnd - it cut the last row's empty cells [r7 2026-12-18]
+        textData.replace((/[^\n\r]+/g), function (line) {
             rowList.push(line.split("\t"));
         });
         break;
@@ -1285,7 +1026,7 @@ async function dbTableImportAsync({
         });
     }
     // headerMissing
-    if (headerMissing && (rowList.length > 0 && Array.isArray(rowList[0]))) {
+    if (headerMissing && rowList.length > 0 && Array.isArray(rowList[0])) {
         rowList.unshift(Array.from(rowList[0]).map(function (ignore, ii) {
             return String(ii + 1);
         }));
@@ -1315,6 +1056,9 @@ async function dbTableImportAsync({
     colList = rowList.shift();
     // preserve rowid
     if (rowidList) {
+        // align from the end - a dict of arrays shifted its header row off
+        // the front, which offset every rowid by one [r6 2026-12-18]
+        rowidList = rowidList.slice(-rowList.length);
         colList.unshift("rowid");
         rowList.forEach(function (row, ii) {
             row.unshift(rowidList[ii]);
@@ -1347,18 +1091,25 @@ async function dbTableImportAsync({
             rowList: JSON.stringify(rowList)
         },
         db,
+        // an empty rowList gives the same columns, so no special case
         sql: (
-            rowList.length === 0
-            ? `CREATE TABLE ${tableName} ("${colList.join("\",\"")}");`
-            : (
-                `CREATE TABLE ${tableName} AS SELECT ` +
-                colList.map(function (colName, ii) {
-                    return "value->>" + ii + " AS \"" + colName + "\"";
-                }).join(",") +
-                " FROM JSON_EACH($rowList);"
-            )
+            `CREATE TABLE ${tableName} AS SELECT ` +
+            colList.map(function (colName, ii) {
+                return "value->>" + ii + " AS \"" + colName + "\"";
+            }).join(",") +
+            " FROM JSON_EACH($rowList);"
         )
     });
+}
+
+function debugInline(...argList) {
+
+// This function will print <argList> to stderr and then return <argList>[0].
+
+    console.error("\n\ndebugInline");
+    console.error(...argList);
+    console.error("\n");
+    return argList[0];
 }
 
 async function fsCopyFileUnlessTest(file1, file2, mode) {
@@ -1368,7 +1119,7 @@ async function fsCopyFileUnlessTest(file1, file2, mode) {
     if (npm_config_mode_test && mode !== "force") {
         return;
     }
-    await moduleFs.promises.copyFile(file1, file2, mode | 0);
+    await moduleFs.promises.copyFile(file1, file2);
 }
 
 async function fsExistsUnlessTest(file, mode) {
@@ -1421,7 +1172,7 @@ function jsbatonCreate(funcname) {
 // This function will create buffer <baton>.
 
     let baton = new DataView(new ArrayBuffer(JSBATON_OFFSET_ALL));
-    // init nallc, nused
+    // init nused; c never reads nallc
     baton.setInt32(4, JSBATON_OFFSET_ALL, true);
     // copy funcname into baton
     new Uint8Array(
@@ -1461,35 +1212,6 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
     let tmp;
     let vsize;
     let vtype;
-/*
-#define SQLITE_DATATYPE_BLOB            0x04
-#define SQLITE_DATATYPE_EXTERNALBUFFER          0x71
-#define SQLITE_DATATYPE_FLOAT           0x02
-#define SQLITE_DATATYPE_INTEGER         0x01
-#define SQLITE_DATATYPE_INTEGER_0       0x00
-#define SQLITE_DATATYPE_INTEGER_1       0x21
-#define SQLITE_DATATYPE_NULL            0x05
-#define SQLITE_DATATYPE_TEXT            0x03
-#define SQLITE_DATATYPE_TEXT_0          0x13
-    //  1. 0.bigint
-    //  2. 0.boolean
-    //  3. 0.function
-    //  4. 0.number
-    //  5. 0.object
-    //  6. 0.string
-    //  7. 0.symbol
-    //  8. 0.undefined
-    //  9. 1.bigint
-    // 10. 1.boolean
-    // 11. 1.function
-    // 12. 1.number
-    // 13. 1.object
-    // 14. 1.string
-    // 15. 1.symbol
-    // 16. 1.undefined
-    // 17. 1.buffer
-    // 18. 1.externalbuffer
-*/
     // 10. 1.boolean
     if (val === 1 || val === 1n) {
         val = true;
@@ -1559,7 +1281,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
     // 13. 1.object
     default:
         // 18. 1.externalbuffer
-        if (val.constructor === ArrayBuffer) {
+        if (isExternalBuffer(val)) {
             assertOrThrow(
                 !IS_BROWSER,
                 "external ArrayBuffer cannot be passed directly to wasm"
@@ -1591,7 +1313,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
     nused = baton.getInt32(4, true);
     nn = nused + 1 + vsize;
     assertOrThrow(
-        nn <= 0xffff_ffff,
+        nn <= 0x7fff_ffff,
         "jsbaton cannot exceed 0x7fff_ffff / 2,147,483,647 bytes"
     );
     // exponentially grow baton as needed
@@ -1600,8 +1322,6 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         baton = new DataView(new ArrayBuffer(
             Math.min(2 ** Math.ceil(Math.log2(nn)), 0x7fff_ffff)
         ));
-        // update nallc
-        baton.setInt32(0, baton.byteLength, true);
         // copy old-baton into new-baton
         new Uint8Array(baton.buffer, baton.byteOffset, nused).set(
             new Uint8Array(tmp.buffer, tmp.byteOffset, nused)
@@ -1695,64 +1415,6 @@ function libPlatformArchExt() {
     return `${libPlatform}_${libArch}.${libExt}`;
 }
 
-function listOrEmptyList(list) {
-
-// This function will return <list> or empty-list if falsy.
-
-    return list || [];
-}
-
-async function moduleFsInit() {
-
-// This function will import nodejs builtin-modules if they have not yet been
-// imported.
-
-// State 3 - Modules already imported.
-
-    if (moduleFs !== undefined) {
-        return;
-    }
-
-// State 2 - Wait while modules are importing.
-
-    if (moduleFsInitResolveList !== undefined) {
-        return new Promise(function (resolve) {
-            moduleFsInitResolveList.push(resolve);
-        });
-    }
-
-// State 1 - Start importing modules.
-
-    moduleFsInitResolveList = [];
-    [
-        moduleChildProcess,
-        moduleCrypto,
-        moduleFs,
-        modulePath,
-        moduleUrl
-    ] = await Promise.all([
-        import("child_process"),
-        import("crypto"),
-        import("fs"),
-        import("path"),
-        import("url")
-    ]);
-    while (moduleFsInitResolveList.length > 0) {
-        moduleFsInitResolveList.shift()();
-    }
-    SQLMATH_NODE = `_sqlmath.napi6_${process.platform}_${process.arch}.node`;
-    SQLMATH_EXE = (
-        `_sqlmath.shell_${process.platform}_${process.arch}` +
-        process.platform.replace(
-            "win32",
-            ".exe"
-        ).replace(
-            process.platform,
-            ""
-        )
-    );
-}
-
 function noop(value) {
 
 // This function will do nothing except return <value>.
@@ -1789,9 +1451,10 @@ async function sqlmathInit() {
 // This function will init sqlmath.
 
     let moduleModule;
-    dbFinalizationRegistry = (
-        dbFinalizationRegistry
-    ) || new FinalizationRegistry(function ({afterFinalization, ptr}) {
+    dbFinalizationRegistry = new FinalizationRegistry(function ({
+        afterFinalization,
+        ptr
+    }) {
 
 // This function will auto-close any open sqlite3-db-pointer,
 // after its js-wrapper has been garbage-collected.
@@ -1811,24 +1474,37 @@ async function sqlmathInit() {
 
     if (
         typeof process !== "object" ||
-        typeof process?.versions?.node !== "string" ||
+        typeof process.versions?.node !== "string" ||
         cModule
     ) {
         return;
     }
 
-// Init moduleFs.
+// Init nodejs builtin-modules.
 
-    await moduleFsInit();
-    moduleFsInit(); // coverage-hack
-    moduleChildProcessSpawn = moduleChildProcess.spawn;
-
-// Init moduleFs.
-
-    await moduleFsInit();
-    moduleFsInit(); // coverage-hack
-    moduleChildProcessSpawn = moduleChildProcess.spawn;
-    cModulePath = moduleUrl.fileURLToPath(import.meta.url).replace(
+    [
+        {
+            spawn: moduleChildProcessSpawn
+        },
+        moduleFs,
+        modulePath
+    ] = await Promise.all([
+        import("child_process"),
+        import("fs"),
+        import("path")
+    ]);
+    SQLMATH_NODE = `_sqlmath.napi6_${process.platform}_${process.arch}.node`;
+    SQLMATH_EXE = (
+        `_sqlmath.shell_${process.platform}_${process.arch}` +
+        process.platform.replace(
+            "win32",
+            ".exe"
+        ).replace(
+            process.platform,
+            ""
+        )
+    );
+    cModulePath = import.meta.filename.replace(
         (/\bsqlmath\.mjs$/),
         SQLMATH_NODE
     );
@@ -1837,10 +1513,7 @@ async function sqlmathInit() {
 
     if (!npm_config_mode_setup) {
         moduleModule = await import("module");
-        if (!cModule) {
-            cModule = moduleModule.createRequire(cModulePath);
-            cModule = cModule(cModulePath);
-        }
+        cModule = moduleModule.createRequire(cModulePath)(cModulePath);
     }
     if (npm_config_mode_test) {
 
@@ -1851,24 +1524,13 @@ async function sqlmathInit() {
 // Mock moduleChildProcessSpawn.
 
         moduleChildProcessSpawn = function () {
-            let child = {
-                end: noop,
-                on: function (onType, resolve) {
-                    switch (onType) {
-                    case "data":
-                        resolve(Buffer.alloc(0));
-                        return;
-                    default:
-                        resolve(0);
-                    }
-                },
-                setEncoding: noop,
-                write: noop
+            return {
+                on: function (ignore, resolve) {
+                    resolve(0);
+                    // chainable once, as .on("error").on("exit") [r7]
+                    return {on: noop};
+                }
             };
-            child.stderr = child;
-            child.stdin = child;
-            child.stdout = child;
-            return child;
         };
     }
 }
@@ -1909,7 +1571,7 @@ function sqlmathWebworkerInit({
             ]
         );
         // test dbFileLoadAsync handling-behavior
-        dbFileLoadAsync({db, filename: "aa", modeTest});
+        dbFileLoadAsync({db, filename: "aa"});
         // test jsonParseArraybuffer handling-behavior
         jsonParseArraybuffer(new TextEncoder().encode("0"));
         // revert IS_BROWSER
@@ -1919,107 +1581,80 @@ function sqlmathWebworkerInit({
 
 async function uvthreadpoolsizeGet() {
 
-// This function will guess how many logical-processors on current-host.
+// This function will return how many logical-processors on current-host.
+// r1 2026-12-18: was sh + uname + wmic, which newer windows lacks.
 
-    let uvthreadpoolsize;
-    await new Promise(function (resolve) {
-        let child;
-        child = moduleChildProcess.spawn(
-            "sh",
-            ["-c", (`
-    case "$(uname)" in
-    Darwin)
-        sysctl -n hw.logicalcpu
-        ;;
-    Linux)
-        nproc
-        ;;
-    *NT*)
-        wmic cpu get NumberOfLogicalProcessors | \
-            grep -v "NumberOfLogicalProcessors"
-        ;;
-    esac
-            `)],
-            {stdio: ["ignore", "pipe", "ignore"]}
-        );
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", function (chunk) {
-            uvthreadpoolsize = Number(chunk);
-        });
-        child.on("exit", resolve);
-    });
-    if (npm_config_mode_test) {
-        uvthreadpoolsize = undefined;
-    }
-    return uvthreadpoolsize || 4;
+    return (await import("os")).availableParallelism();
 }
 
 function waitAsync(timeout) {
 
 // This function will wait <timeout> ms.
 
+    // node clamps a NaN or undefined delay to 1 ms
     return new Promise(function (resolve) {
-        let ms = Number(timeout);
-        if (!Number.isFinite(ms)) {
-            ms = 0;
-        }
-        setTimeout(resolve, ms * !npm_config_mode_test);
+        setTimeout(resolve, timeout * !npm_config_mode_test);
     });
 }
 
-sqlmathInit(); // coverage-hack
+// REVIEWED 2026-12-18 r1: init runs once; the 3-state moduleFsInit, its
+// resolve list and the repeat-call guards existed only for coverage-hack calls.
+// OVERTURNED in part [owner 2026-12-18]: `|| cModule` and one repeat call
+// restored, so the browser early-return is covered.
 await sqlmathInit();
 sqlmathInit(); // coverage-hack
 
+// REVIEWED 2026-12-19 squash review, KEPT: zero-arg IDATEFROM() now errors
+// (base read argv[0] unguarded); a failed LGBM_DLOPEN rejects later opens;
+// an unterminated csv quote throws; test rows CASTREALORNULL(1e999), COPYBLOB
+// dropped, behaviour unchanged.
+// REVIEWED 2026-12-18 review loop r8, KEPT: a whole Number other than 0 and 1
+// binds REAL (2 -> "2.0" as text) - changing it is a behaviour change plus a
+// branch; dbFileLoadAsync of a missing file creates it (betadog_tos cold start
+// relies on it); the finalizer's second _dbClose(0n), a no-op;
+// csvFromListofList writes object cells as unquoted json (scalars only).
+// REVIEWED 2026-12-18 review loop r4, KEPT: dbExecProfile's overlap
+// undercount (a fix needs a branch); referenceList across the await (a GC
+// use-after-free not reproduced; only sqlmath's tests bind an ArrayBuffer).
+// REVIEWED 2026-12-18 review loop r3, KEPT: the arraybuffer BIND path
+// (cutting it rebinds an ArrayBuffer as "{}", a behaviour change, owner's
+// call); dbFileLoadAsync and dbFileSaveAsync return values (windebt imports
+// both); csv trimEnd of trailing blanks (python rstrip mirrors it).
+// REVIEWED 2026-12-18 review loop r2, KEPT: jsbatonSetValue's two blob
+// asserts (each arm computes vsize its own way); dbTableImportAsync's column
+// dedupe loop; filename and headerMissing (test convenience, owner's call);
+// dbExecProfile's output shape. CHANGED: csv quote and tab handling, spawn
+// asserts exitCode itself, one db handle (threadCount had no caller), the
+// dlopen promise is awaited by every open; arraybuffer responseType cut r3.
+// REVIEWED 2026-12-18 review loop r1, KEPT: dbCallAsync's entry db.busy
+// check (rejects a non-db), its safe-integer assert (clear message past
+// 2^53), DB_STATE.lgbm (python's test reads its copy). LEAVE, owner's call:
+// the slow-postMessage log and its testTimeElapsed probe.
+// REVIEWED 2026-12-18 [owner "Fix 1-7"]: sqlmath's scope is betadog, the
+// tests proving sqlmath correct, and windebt-node's minimal imports (grep
+// its `from "./sqlmath.mjs"` before cutting an export); sqlmath/__init__.py
+// mirrors this api. KEPT for windebt-node: csvToListofList. r3 2026-12-18:
+// windebt imports 24 names across 7 files, not a minimal few - grep every
+// windebt-node.dev *.mjs before cutting any export.
+// CUT: assertNumericalEqual, listOrEmptyList, responseType "lastblob" (js,
+// py, c), 29 LGBM_ and SQLITE_OPEN_ consts, 5 internal-only exports; c sql
+// funcs lgbm_dataset*, lgbm_predictforfile, lgbm_trainfromfile,
+// lgbm_trainfromdataset, normalizewith*, sqrtwithsign, squaredwithsign.
+// KEPT for value round-trip tests: dbNoopAsync, jsbatonGetString,
+// jsbatonGetInt64, sql copyblob, doublearray_jsonfrom, doublearray_jsonto,
+// throwerror. KEPT for betadog: sqlmath_browser.mjs and wasm, the viewer of
+// .tradebot_public.sqlite. LEAVE AS IS, owner's call: the sqlmath shell exe.
 export {
-    DB_EXEC_PROFILE_DICT,
-    DB_STATE,
-    LGBM_DTYPE_FLOAT32,
-    LGBM_DTYPE_FLOAT64,
-    LGBM_DTYPE_INT32,
-    LGBM_DTYPE_INT64,
-    LGBM_FEATURE_IMPORTANCE_GAIN,
-    LGBM_FEATURE_IMPORTANCE_SPLIT,
-    LGBM_MATRIX_TYPE_CSC,
-    LGBM_MATRIX_TYPE_CSR,
-    LGBM_PREDICT_CONTRIB,
-    LGBM_PREDICT_LEAF_INDEX,
     LGBM_PREDICT_NORMAL,
-    LGBM_PREDICT_RAW_SCORE,
-    SQLITE_OPEN_AUTOPROXY,
-    SQLITE_OPEN_CREATE,
-    SQLITE_OPEN_DELETEONCLOSE,
-    SQLITE_OPEN_EXCLUSIVE,
-    SQLITE_OPEN_FULLMUTEX,
-    SQLITE_OPEN_MAIN_DB,
-    SQLITE_OPEN_MAIN_JOURNAL,
-    SQLITE_OPEN_MEMORY,
-    SQLITE_OPEN_NOFOLLOW,
-    SQLITE_OPEN_NOMUTEX,
-    SQLITE_OPEN_PRIVATECACHE,
-    SQLITE_OPEN_READONLY,
-    SQLITE_OPEN_READWRITE,
-    SQLITE_OPEN_SHAREDCACHE,
-    SQLITE_OPEN_SUBJOURNAL,
-    SQLITE_OPEN_SUPER_JOURNAL,
-    SQLITE_OPEN_TEMP_DB,
-    SQLITE_OPEN_TEMP_JOURNAL,
-    SQLITE_OPEN_TRANSIENT_DB,
-    SQLITE_OPEN_URI,
-    SQLITE_OPEN_WAL,
     SQLMATH_EXE,
-    SQLMATH_NODE,
     assertErrorThrownAsync,
-    assertInt64,
     assertJsonEqual,
-    assertNumericalEqual,
     assertOrThrow,
     childProcessSpawn2,
     ciBuildExt,
     csvFromListofList,
     csvToListofList,
     dbCloseAsync,
-    dbExecAndReturnLastBlob,
     dbExecAndReturnLastRow,
     dbExecAndReturnLastTable,
     dbExecAndReturnLastValue,
@@ -2037,8 +1672,6 @@ export {
     fsWriteFileUnlessTest,
     jsbatonGetInt64,
     jsbatonGetString,
-    libPlatformArchExt,
-    listOrEmptyList,
     noop,
     objectDeepCopyWithKeysSorted,
     sqlmathWebworkerInit,
