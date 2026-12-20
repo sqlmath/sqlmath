@@ -57,7 +57,8 @@ import {
     sqlmathWebworkerInit,
     uvthreadpoolsizeGet,
     version,
-    waitAsync
+    waitAsync,
+    xlsxInitAsync
 } from "./sqlmath.mjs";
 let {
     jstestDescribe,
@@ -3588,6 +3589,28 @@ jstestDescribe((
             db,
             modeTest: true
         });
+    });
+});
+
+jstestDescribe((
+    "test_xlsxInitAsync"
+), function test_xlsxInitAsync() {
+    jstestIt((
+        "test xlsxInitAsync handling-behavior"
+    ), async function () {
+        let XLSX = await xlsxInitAsync();
+        let aoa = [["aa", "bb"], [1, "xx"], [2.5, "yy"]];
+        let wb = XLSX.utils.book_new();
+        // second call returns the loaded global
+        assertOrThrow(XLSX === await xlsxInitAsync(), XLSX);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "s1");
+        wb = XLSX.read(XLSX.write(wb, {
+            bookType: "xlsx",
+            type: "buffer"
+        }));
+        assertJsonEqual(XLSX.utils.sheet_to_json(wb.Sheets.s1, {
+            header: 1
+        }), aoa);
     });
 });
 

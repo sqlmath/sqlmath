@@ -1597,6 +1597,27 @@ function waitAsync(timeout) {
     });
 }
 
+async function xlsxInitAsync() {
+
+// This function will return sheetjs XLSX. The browser gets it from the
+// <script> asset_sqlmath_external_rollup.js; nodejs evaluates that file from
+// its sheetjs segment, the last one, as codemirror before it needs a dom.
+// A missing marker evaluates "/*undefined", a SyntaxError, never undefined.
+// REVIEWED 2026-12-20: a web worker has neither XLSX nor fs; kept, no caller.
+
+    let data;
+    if (!globalThis.XLSX) {
+        data = await moduleFs.promises.readFile(import.meta.filename.replace(
+            (/\bsqlmath\.mjs$/),
+            "asset_sqlmath_external_rollup.js"
+        ), "utf8");
+        (await import("vm")).runInThisContext("/*" + data.split(
+            "/*\nfile https://cdn.sheetjs.com/"
+        )[1]);
+    }
+    return globalThis.XLSX;
+}
+
 // REVIEWED 2026-12-18 r1: init runs once; the 3-state moduleFsInit, its
 // resolve list and the repeat-call guards existed only for coverage-hack calls.
 // OVERTURNED in part [owner 2026-12-18]: `|| cModule` and one repeat call
@@ -1677,5 +1698,6 @@ export {
     sqlmathWebworkerInit,
     uvthreadpoolsizeGet,
     version,
-    waitAsync
+    waitAsync,
+    xlsxInitAsync
 };
