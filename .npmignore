@@ -9,6 +9,7 @@ node_modules
 
 !_sqlmath.napi*
 !_sqlmath.shell*
+!asset_sqlmath_external_rollup.mjs
 !jslint.mjs
 !sqlmath.mjs
 !sqlmath/lib_lightgbm*

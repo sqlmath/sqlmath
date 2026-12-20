@@ -67,7 +67,7 @@ body {
 </head>
 <body>
 <div class="apidocDiv">
-<h1>API Doc for <a href="https://github.com/sqlmath/sqlmath">sqlmath (v2026.11.29)</a></h1>
+<h1>API Doc for <a href="https://github.com/sqlmath/sqlmath">sqlmath (v2026.12.30)</a></h1>
 <div class="apidocSectionDiv">
     <a href="#apidocTableOfContents1" id="apidocTableOfContents1">
         <h1>Table of Contents</h1>
@@ -86,53 +86,40 @@ function assertErrorThrownAsync<span class="apidocSignatureSpan">(asyncFunc, reg
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertInt64">2.
-function assertInt64<span class="apidocSignatureSpan">(val)</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertJsonEqual">3.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertJsonEqual">2.
 function assertJsonEqual<span class="apidocSignatureSpan">(aa, bb, message)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertNumericalEqual">4.
-function assertNumericalEqual<span class="apidocSignatureSpan">(aa, bb, message)</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertOrThrow">5.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertOrThrow">3.
 function assertOrThrow<span class="apidocSignatureSpan">(condition, message)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.childProcessSpawn2">6.
-function childProcessSpawn2<span class="apidocSignatureSpan">(command, args, option)</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.ciBuildExt">7.
-function ciBuildExt<span class="apidocSignatureSpan">({
-    process
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.childProcessSpawn2">4.
+function childProcessSpawn2<span class="apidocSignatureSpan">(command, args, {
+    modeDebug
 })</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvFromListofList">8.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.ciBuildExt">5.
+function ciBuildExt<span class="apidocSignatureSpan">()</span>
+</a>
+
+</li>
+<li>
+
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvFromListofList">6.
 function csvFromListofList<span class="apidocSignatureSpan">({
     colList,
+    mode,
     rowList
 })</span>
 </a>
@@ -140,51 +127,46 @@ function csvFromListofList<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvToListofList">9.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvToListofList">7.
 function csvToListofList<span class="apidocSignatureSpan">({
-    csv
+    csv,
+    headerMissing,
+    mode
 })</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbCloseAsync">10.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbCloseAsync">8.
 function dbCloseAsync<span class="apidocSignatureSpan">(db)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastBlob">11.
-function dbExecAndReturnLastBlob<span class="apidocSignatureSpan">(option)</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastRow">12.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastRow">9.
 function dbExecAndReturnLastRow<span class="apidocSignatureSpan">(option)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastTable">13.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastTable">10.
 function dbExecAndReturnLastTable<span class="apidocSignatureSpan">(option)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastValue">14.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastValue">11.
 function dbExecAndReturnLastValue<span class="apidocSignatureSpan">(option)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAsync">15.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAsync">12.
 function dbExecAsync<span class="apidocSignatureSpan">({
     bindList = [],
     db,
@@ -197,19 +179,17 @@ function dbExecAsync<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecProfile">16.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecProfile">13.
 function dbExecProfile<span class="apidocSignatureSpan">({
-    limit = 20,
     lineLength = 80,
-    modeInit,
-    sqlLength = 256
+    modeInit
 })</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbFileLoadAsync">17.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbFileLoadAsync">14.
 function dbFileLoadAsync<span class="apidocSignatureSpan">({
     db,
     dbData,
@@ -222,7 +202,7 @@ function dbFileLoadAsync<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbFileSaveAsync">18.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbFileSaveAsync">15.
 function dbFileSaveAsync<span class="apidocSignatureSpan">({
     db,
     dbData,
@@ -234,27 +214,24 @@ function dbFileSaveAsync<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbNoopAsync">19.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbNoopAsync">16.
 function dbNoopAsync<span class="apidocSignatureSpan">(...argList)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync">20.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync">17.
 function dbOpenAsync<span class="apidocSignatureSpan">({
     afterFinalization,
-    filename = ":memory:",
-    flags,
-    threadCount = 1,
-    timeoutBusy = 5000
+    filename = ":memory:"
 })</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbTableImportAsync">21.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbTableImportAsync">18.
 function dbTableImportAsync<span class="apidocSignatureSpan">({
     db,
     filename,
@@ -268,84 +245,70 @@ function dbTableImportAsync<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.debugInline">22.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.debugInline">19.
 function debugInline<span class="apidocSignatureSpan">(...argList)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsCopyFileUnlessTest">23.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsCopyFileUnlessTest">20.
 function fsCopyFileUnlessTest<span class="apidocSignatureSpan">(file1, file2, mode)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsExistsUnlessTest">24.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsExistsUnlessTest">21.
 function fsExistsUnlessTest<span class="apidocSignatureSpan">(file, mode)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsReadFileUnlessTest">25.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsReadFileUnlessTest">22.
 function fsReadFileUnlessTest<span class="apidocSignatureSpan">(file, mode, defaultData)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsWriteFileUnlessTest">26.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.fsWriteFileUnlessTest">23.
 function fsWriteFileUnlessTest<span class="apidocSignatureSpan">(file, data, mode)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.jsbatonGetInt64">27.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.jsbatonGetInt64">24.
 function jsbatonGetInt64<span class="apidocSignatureSpan">(baton, argi)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.jsbatonGetString">28.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.jsbatonGetString">25.
 function jsbatonGetString<span class="apidocSignatureSpan">(baton, argi)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.libPlatformArchExt">29.
-function libPlatformArchExt<span class="apidocSignatureSpan">()</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.listOrEmptyList">30.
-function listOrEmptyList<span class="apidocSignatureSpan">(list)</span>
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.noop">31.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.noop">26.
 function noop<span class="apidocSignatureSpan">(value)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.objectDeepCopyWithKeysSorted">32.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.objectDeepCopyWithKeysSorted">27.
 function objectDeepCopyWithKeysSorted<span class="apidocSignatureSpan">(obj)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.sqlmathWebworkerInit">33.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.sqlmathWebworkerInit">28.
 function sqlmathWebworkerInit<span class="apidocSignatureSpan">({
     db,
     modeTest
@@ -355,280 +318,35 @@ function sqlmathWebworkerInit<span class="apidocSignatureSpan">({
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.uvthreadpoolsizeGet">34.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.uvthreadpoolsizeGet">29.
 function uvthreadpoolsizeGet<span class="apidocSignatureSpan">()</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.waitAsync">35.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.waitAsync">30.
 function waitAsync<span class="apidocSignatureSpan">(timeout)</span>
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT32">36.
-number LGBM_DTYPE_FLOAT32
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT64">37.
-number LGBM_DTYPE_FLOAT64
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT32">38.
-number LGBM_DTYPE_INT32
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT64">39.
-number LGBM_DTYPE_INT64
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_GAIN">40.
-number LGBM_FEATURE_IMPORTANCE_GAIN
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_SPLIT">41.
-number LGBM_FEATURE_IMPORTANCE_SPLIT
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSC">42.
-number LGBM_MATRIX_TYPE_CSC
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSR">43.
-number LGBM_MATRIX_TYPE_CSR
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_CONTRIB">44.
-number LGBM_PREDICT_CONTRIB
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_LEAF_INDEX">45.
-number LGBM_PREDICT_LEAF_INDEX
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_NORMAL">46.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_NORMAL">31.
 number LGBM_PREDICT_NORMAL
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_RAW_SCORE">47.
-number LGBM_PREDICT_RAW_SCORE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_AUTOPROXY">48.
-number SQLITE_OPEN_AUTOPROXY
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_CREATE">49.
-number SQLITE_OPEN_CREATE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_DELETEONCLOSE">50.
-number SQLITE_OPEN_DELETEONCLOSE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_EXCLUSIVE">51.
-number SQLITE_OPEN_EXCLUSIVE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_FULLMUTEX">52.
-number SQLITE_OPEN_FULLMUTEX
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_DB">53.
-number SQLITE_OPEN_MAIN_DB
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_JOURNAL">54.
-number SQLITE_OPEN_MAIN_JOURNAL
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MEMORY">55.
-number SQLITE_OPEN_MEMORY
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOFOLLOW">56.
-number SQLITE_OPEN_NOFOLLOW
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOMUTEX">57.
-number SQLITE_OPEN_NOMUTEX
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_PRIVATECACHE">58.
-number SQLITE_OPEN_PRIVATECACHE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READONLY">59.
-number SQLITE_OPEN_READONLY
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READWRITE">60.
-number SQLITE_OPEN_READWRITE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SHAREDCACHE">61.
-number SQLITE_OPEN_SHAREDCACHE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUBJOURNAL">62.
-number SQLITE_OPEN_SUBJOURNAL
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUPER_JOURNAL">63.
-number SQLITE_OPEN_SUPER_JOURNAL
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_DB">64.
-number SQLITE_OPEN_TEMP_DB
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_JOURNAL">65.
-number SQLITE_OPEN_TEMP_JOURNAL
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TRANSIENT_DB">66.
-number SQLITE_OPEN_TRANSIENT_DB
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_URI">67.
-number SQLITE_OPEN_URI
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_WAL">68.
-number SQLITE_OPEN_WAL
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_EXEC_PROFILE_DICT">69.
-object DB_EXEC_PROFILE_DICT
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_STATE">70.
-object DB_STATE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_EXE">71.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_EXE">32.
 string SQLMATH_EXE
 </a>
 
 </li>
 <li>
 
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_NODE">72.
-string SQLMATH_NODE
-</a>
-
-</li>
-<li>
-
-<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.version">73.
+<a class="apidocElementLiA" href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.version">33.
 string version
 </a>
 
@@ -668,57 +386,21 @@ string version
     );
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-    await Promise.all([
-        "'hello'",
-        "123",
-        "1.5",
-        "NULL",
-        "zeroblob(0)"
-    ].map(function (arg) {
-        return <span class="apidocCodeKeywordSpan">assertErrorThrownAsync</span>(function () {
-            return dbExecAsync({
-                db,
-                sql: `SELECT sinefit_extract(${arg}, 0, 'nnn', 0)`
-            });
-        }, "sinefit_extract");
-    }));
-}()),
-...</pre></li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertInt64" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.assertInt64">
-    function assertInt64<span class="apidocSignatureSpan">(val)</span>
-    </a>
-    </h2>
-</li>
-<li>Description and source-code:<pre class="apidocCodePre">function assertInt64(val) {
-    // This function will assert &lt;val&gt; is within range of c99-signed-long-long.
-    val = BigInt(val);
-    if (!(
-        -9_223_372_036_854_775_808n &lt;= val &amp;&amp; val &lt;= 9_223_372_036_854_775_807n
-    )) {
-        throw new Error(
-            `integer ${val} outside signed-64-bit inclusive-range` +
-            " -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807"
-        );
-    }
-}</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-        referenceList.push(val);
-        break;
-    case SQLITE_DATATYPE_FLOAT:
-        // push SQLITE-REAL - 8-byte
-        baton.setFloat64(nused + 1, val, true);
-        break;
-    case SQLITE_DATATYPE_INTEGER:
-        <span class="apidocCodeKeywordSpan">assertInt64</span>(val);
-        // push SQLITE-INTEGER - 8-byte
-        baton.setBigInt64(nused + 1, val, true);
-        break;
-    }
-    return baton;
-}
+}), [
+    {"_1": "aa", "_2": null, "_3": "cc", "_4": "dd"}
+]);
+// csv text, json text, empty bytes - each not a spreadsheet
+await Promise.all([
+    "aa,bb\n1,2", "[1]", ""
+].map(async function (textData) {
+    await <span class="apidocCodeKeywordSpan">assertErrorThrownAsync</span>(function () {
+        return dbTableImportAsync({
+            db,
+            mode: "xlsx",
+            tableName: "__xlsx3",
+            textData: new TextEncoder().encode(textData).buffer
+        });
+    }, "not a spreadsheet");
 ...</pre></li>
 
 <li>
@@ -748,61 +430,14 @@ string version
     }
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-                valActual,
-                String("1").replace(npm_config_mode_test_save, "force")
-            );
-            valExpect = await fsReadFileUnlessTest(
-                "test_data_sinefit.csv",
-                "force"
-            );
-            <span class="apidocCodeKeywordSpan">assertJsonEqual</span>(valActual, valExpect);
-        }())
-    ]);
-});
+                });
+            }, "not a spreadsheet");
+        }));
+    });
 });
 
-jstestDescribe((
-"test_sqlmathWebworkerInit"
-...</pre></li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.assertNumericalEqual" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.assertNumericalEqual">
-    function assertNumericalEqual<span class="apidocSignatureSpan">(aa, bb, message)</span>
-    </a>
-    </h2>
-</li>
-<li>Description and source-code:<pre class="apidocCodePre">function assertNumericalEqual(aa, bb, message) {
-<span class="apidocCodeCommentSpan">
-// This function will assert aa - bb &lt;= Number.EPSILON.
-
-</span>    assertOrThrow(aa, "value cannot be 0 or falsy");
-    if (!(Math.abs((aa - bb) / Math.max(aa, bb)) &lt;= 256 * Number.EPSILON)) {
-        throw new Error(
-            JSON.stringify(aa) + " != " + JSON.stringify(bb) + (
-                message
-                ? " - " + message
-                : ""
-            )
-        );
-    }
-}</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-jstestDescribe((
-"test_assertXxx"
-), function test_assertXxx() {
-jstestIt((
-    "test assertXxx handling-behavior"
-), async function () {
-    await assertErrorThrownAsync(function () {
-        <span class="apidocCodeKeywordSpan">assertNumericalEqual</span>(0, 0);
-    }, "value cannot be 0 or falsy");
-    await assertErrorThrownAsync(function () {
-        assertNumericalEqual(1, 2);
-    }, "1 != 2");
-    await assertErrorThrownAsync(function () {
-        assertNumericalEqual(1, 2, "aa");
-    }, "aa");
+// coverage - debugInline, kept for debugging [owner 2026-12-18]
+<span class="apidocCodeKeywordSpan">assertJsonEqual</span>(debugInline(1), 1);
 ...</pre></li>
 
 <li>
@@ -845,78 +480,41 @@ jstestIt((
 <li>
     <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.childProcessSpawn2" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.childProcessSpawn2">
-    function childProcessSpawn2<span class="apidocSignatureSpan">(command, args, option)</span>
+    function childProcessSpawn2<span class="apidocSignatureSpan">(command, args, {
+    modeDebug
+})</span>
     </a>
     </h2>
 </li>
-<li>Description and source-code:<pre class="apidocCodePre">async function childProcessSpawn2(command, args, option) {
+<li>Description and source-code:<pre class="apidocCodePre">async function childProcessSpawn2(command, args, {
+    modeDebug
+}) {
 <span class="apidocCodeCommentSpan">
-// This function will run child_process.spawn as a promise.
+// This function will run child_process.spawn as a promise, with stdout and
+// stderr inherited, and throw on a nonzero exitCode.
+// r2 2026-12-18: the assert moved here; configure's caller dropped it.
+// REVIEWED 2026-12-18 r1: modeCapture, its pipes and the reject-on-exitCode
+// arm cut; no caller read stdout or stderr, and ciBuildExt's assert on the
+// build exitCode was unreachable while a nonzero exit rejected first.
 
-</span>    return await new Promise(function (resolve, reject) {
-        let bufList = [[], [], []];
-        let child;
-        let {
-            modeCapture,
-            modeDebug,
-            stdio = []
-        } = option;
-        if (modeDebug) {
-            consoleError(
-                `childProcessSpawn2 - ${command} ${JSON.stringify(args)}`
-            );
-        }
-        child = moduleChildProcessSpawn(
-            command,
-            args,
-            Object.assign({}, option, {
-                stdio: [
-                    "ignore",
-                    (
-                        modeCapture
-                        ? "pipe"
-                        : stdio[1]
-                    ),
-                    (
-                        modeCapture
-                        ? "pipe"
-                        : stdio[2]
-                    )
-                ]
-            })
+</span>    let exitCode;
+    if (modeDebug) {
+        consoleError(
+            `childProcessSpawn2 - ${command} ${JSON.stringify(args)}`
         );
-        if (modeCapture) {
-            [
-                child.stdin, child.stdout, child.stderr
-            ].forEach(function (pipe, ii) {
-                if (ii === 0) {
-                    return;
-                }
-                pipe.on("data", function (chunk) {
-                    bufList[ii].push(chunk);
-                    if (stdio[ii] !== "ignore") {
-                        switch (ii) {
-                        case 1:
-                            process.stdout.write(chunk);
-                            break;
-                        case 2:
-                            process.stderr.write(chunk);
-                            break;
-                        }
-                    }
-                });
-            });
-        }
-        child.on("exit", function (exitCode) {
-            let resolve0 = resolve;
-            let stderr;
-            let stdout;
-            // coverage-hack
-            if (exitCode || npm_config_mode_test) {
-                resolve = reject;
-         ...
-}
-</pre></li>
+    }
+    exitCode = await new Promise(function (resolve) {
+        moduleChildProcessSpawn(command, args, {
+            stdio: ["ignore", 1, 2]
+        // error - a failed spawn rejects by the assert below, not uncaught
+        }).on("error", resolve).on("exit", resolve);
+    });
+    assertOrThrow(
+        // === 0 - a signal-killed child exits with code null
+        exitCode === 0,
+        `childProcessSpawn2 - ${command} exitCode=${exitCode}`
+    );
+}</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
 jstestDescribe((
 "test_childProcessSpawn2"
@@ -928,7 +526,7 @@ jstestIt((
         <span class="apidocCodeKeywordSpan">childProcessSpawn2</span>(
             "undefined",
             [],
-            {modeCapture: "utf8", modeDebug: true, stdio: []}
+            {modeDebug: true}
         ),
         (async function () {
             let result;
@@ -938,38 +536,28 @@ jstestIt((
 <li>
     <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.ciBuildExt" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.ciBuildExt">
-    function ciBuildExt<span class="apidocSignatureSpan">({
-    process
-})</span>
+    function ciBuildExt<span class="apidocSignatureSpan">()</span>
     </a>
     </h2>
 </li>
-<li>Description and source-code:<pre class="apidocCodePre">async function ciBuildExt({
-    process
-}) {
+<li>Description and source-code:<pre class="apidocCodePre">async function ciBuildExt() {
 <span class="apidocCodeCommentSpan">
 // This function will build sqlmath from c.
 
 </span>    let binNodegyp;
-    let exitCode;
     binNodegyp = modulePath.resolve(
-        modulePath.dirname(process.execPath || ""),
+        modulePath.dirname(process.execPath),
         "node_modules/npm/node_modules/node-gyp/bin/node-gyp.js"
     ).replace("/bin/node_modules/", "/lib/node_modules/");
-    if (!noop(
-        await fsExistsUnlessTest(cModulePath)
-    )) {
+    if (!await fsExistsUnlessTest(cModulePath)) {
         await ciBuildExt1NodejsConfigure({
-            binNodegyp,
-            process
+            binNodegyp
         });
     }
     consoleError(
         `ciBuildExt2Nodejs - linking lib ${modulePath.resolve(cModulePath)}`
     );
-    [
-        exitCode
-    ] = await childProcessSpawn2(
+    await childProcessSpawn2(
         "sh",
         [
             "-c",
@@ -983,26 +571,25 @@ jstestIt((
 )
             `)
         ],
-        {modeDebug: npm_config_mode_debug, stdio: ["ignore", 1, 2]}
+        {modeDebug: npm_config_mode_debug}
     );
-    assertOrThrow(!exitCode, `ciBuildExt - exitCode=${exitCode}`);
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
+
 jstestDescribe((
 "test_ciBuildExtXxx"
 ), function test_ciBuildExtXxx() {
 jstestIt((
     "test ciBuildExt handling-behavior"
 ), async function () {
-    await Promise.all([
-        <span class="apidocCodeKeywordSpan">ciBuildExt</span>({process: {arch: "arm", env: {}, platform: "win32"}}),
-        ciBuildExt({process: {arch: "arm64", env: {}, platform: "win32"}}),
-        ciBuildExt({process: {arch: "ia32", env: {}, platform: "win32"}}),
-        ciBuildExt({process: {cwd: noop}}),
-        ciBuildExt({process: {env: {}, platform: "darwin"}}),
-        ciBuildExt({process: {env: {}, platform: "win32"}}),
-        ciBuildExt({process: {versions: {}}})
-    ]);
+    await <span class="apidocCodeKeywordSpan">ciBuildExt</span>();
+});
+});
+
+jstestDescribe((
+"test_csvXxx"
+), function test_csvXxx() {
+jstestIt((
 ...</pre></li>
 
 <li>
@@ -1010,6 +597,7 @@ jstestIt((
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvFromListofList" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.csvFromListofList">
     function csvFromListofList<span class="apidocSignatureSpan">({
     colList,
+    mode,
     rowList
 })</span>
     </a>
@@ -1017,43 +605,54 @@ jstestIt((
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">function csvFromListofList({
     colList,
+    mode,
     rowList
 }) {
-// this function will convert json &lt;rowList&gt; to csv with given &lt;colList&gt;
-    let data = JSON.stringify([[colList], rowList].flat(), undefined, 1);
-    // convert data to csv
-    data = data.replace((
-        /\n  /g
-    ), "");
-    data = data.replace((
-        /\n \[/g
-    ), "");
-    data = data.replace((
-        /\n \],?/g
-    ), "\r\n");
-    data = data.slice(1, -2);
-    // sqlite-strings are c-strings which should never contain null-char
-    data = data.replace((
-        /\u0000/g
-    ), "");
-    // hide double-backslash `\\\\` as null-char
-    data = data.replace((
-        /\\\\/g
-    ), "\u0000");
-    // escape double-quote `\\"` to `""`
-    data = data.replace((
-        /\\"/g
-    ), "\"\"");
-    // replace newline with space
-    data = data.replace((
-        /\\r\\n|\\r|\\n/g
-    ), " ");
-    // restore double-backslash `\\\\` from null-char
-    data = data.replace((
-        /\u0000/g
-    ), "\\\\");
-    return data;
-}</pre></li>
+// This function will convert json &lt;rowList&gt; with given &lt;colList&gt; to text
+// in &lt;mode&gt; csv (default; an unknown mode too), json, tsv - or xlsx bytes.
+// Owner rulings 2026-12-20: sync; no sql mode; tsv starts with a BOM, as
+// Excel reads utf-8 only then, csv stays byte-identical without one; xlsx
+// sheet "Sheet1". LEAVE AS IS: csv and tsv formula-injection (xlsx cells are
+// type s); xlsx throws on a cell over 32767 chars, writes past Excel's
+// 1048576 rows.
+// REVIEWED 2026-12-20 squash, LEAVE AS IS: a round trip drops a NULL row of a
+// 1-column tsv and an all-NULL xlsx row, and trailing NULL cells shorten an
+// xlsx row. The importers skip blank lines and blank rows, by ruling.
+    switch (mode) {
+    // objects - byte-identical to the browser's old dbtableSaveJson
+    case "json":
+        return JSON.stringify(rowList.map(function (row) {
+            return Object.fromEntries(colList.map(function (key, ii) {
+                return [key, row[ii]];
+            }));
+        }));
+    // NULL -&gt; empty cell; a tab or line break in a cell becomes " "
+    case "tsv":
+        return "\ufeff" + [colList, ...rowList].map(function (row) {
+            return row.map(function (val) {
+                return String(val ?? "").replace((/[\t\n\r]/g), " ");
+            }).join("\t");
+        }).join("\r\n") + "\r\n";
+    // Uint8Array - fs.writeFile and Blob take it; dense halves time and heap;
+    // always compress [owner 2026-12-20] - 300k rows 50.5 -&gt; 17.1 MB, and
+    // faster, 5.0 -&gt; 2.1 s (sheetjs default stores uncompressed)
+    case "xlsx":
+        // book_new(sheet) names it "Sheet1" [squash review 2026-12-20]
+        return new Uint8Array(XLSX.write(XLSX.utils.book_new(
+            XLSX.utils.aoa_to_sheet([
+                colList, ...rowList
+            ], {
+                dense: true
+            })
+        ), {
+            bookType: "xlsx",
+            compression: true,
+            type: "array"
+        }));
+    }
+/...
+}
+</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
     SELECT
         ii + 1 AS ii,
@@ -1076,15 +675,35 @@ jstestIt((
     <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.csvToListofList" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.csvToListofList">
     function csvToListofList<span class="apidocSignatureSpan">({
-    csv
+    csv,
+    headerMissing,
+    mode
 })</span>
     </a>
     </h2>
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">function csvToListofList({
-    csv
+    csv,
+    headerMissing,
+    mode
 }) {
-// This function will convert &lt;csv&gt;-text to json list-of-list.
+// This function will convert &lt;csv&gt; - text, or xlsx bytes - in &lt;mode&gt; csv
+// (default), json, tsv or xlsx to json list-of-list, header row first; a
+// json dict gets a rowid column. Moved from dbTableImportAsync 2026-12-20
+// [owner]. A leading BOM is dropped (csv, tsv).
+// xlsx: &lt;csv&gt; is bytes (Buffer, ArrayBuffer); also reads xls, xlsb, ods.
+// Owner rulings 2026-12-19/20, as pandas does unless noted: first sheet by
+// position, its own range; stored values, formulas their cached value, merged
+// cells top-left only; blanks NULL (csv gives ""); blank rows skipped; dates
+// ISO text, a time-only cell its time; booleans 1, 0.
+// REVIEWED 2026-12-20, LEAVE AS IS: no sheet arg (pandas has sheet_name);
+// cells wider than the header drop, as csv (pandas adds Unnamed); a 1904-system
+// time-only cell keeps 1904-01-01; a formula with no cached value is NULL; no
+// dense mode; the browser parses on the main thread; a first chart sheet gives
+// an empty table. REVIEWED 2026-12-20 squash: a date-formatted number past
+// year 9999 garbles or throws; [h]:mm elapsed over 24 h reads as a 1900 date;
+// serial 60, Excel's 1900-02-29, is sheetjs's per format; 23:59:59.9 rounds
+// to 1900-01-01.
 //
 // https://tools.ietf.org/html/rfc4180#section-2
 // Definition of the CSV Format
@@ -1104,47 +723,25 @@ jstestIt((
 //     aaa,bbb,ccc CRLF
 //     zzz,yyy,xxx
 //
-// 3.  There maybe an optional header line appearing as the first line
-//     of the file with the same format as normal record lines.  This
-//     header will contain names corresponding to the fields in the file
-//     and should contain the same number of fields as the records in
-//     the rest of the file (the presence or absence of the header line
-//     should be indicated via the optional "header" parameter of this
-//     MIME type).  For example:
-//     field_name,field_name,field_name CRLF
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx CRLF
-//
-// 4.  Within the header and each record, there may be one or more
-//     fields, separated by commas.  Each line should contain the same
-//     number of fields throughout the file.  Spaces are considered part
-//     of a field and should not be ignored.  The last field in the
-//     record must not be followed by a comma.  For example:
-//     aaa,bbb,ccc
-//
-// 5.  Each field may or may not be enclosed in double quotes (however
-//     some programs, such as Microsoft Excel, do not use double quotes
-//     at all).  If fields are not enclosed with double quotes, then
-//     double quotes may not appear inside the fields.  For example:
-//     "aaa","bbb","ccc" CRLF...
+// 3.  There maybe an optional header line appearin...
 }
 </pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-let rowidList;
-let tmp;
-if (filename) {
-    textData = await moduleFs.promises.readFile(filename, "utf8");
-}
-switch (mode) {
-case "csv":
-    rowList = <span class="apidocCodeKeywordSpan">csvToListofList</span>({
-        csv: textData
-    });
-    break;
-case "tsv":
-    rowList = [];
-    textData.trimEnd().replace((/.+/g), function (line) {
-        rowList.push(line.split("\t"));
+[
+    ["json", [colList, ...rowList]],
+    ["tsv", [colList, ["1.5", "x y"], ["", "z"]]],
+    ["xlsx", [colList, ...rowList]]
+].forEach(function ([
+    mode, valExpect
+]) {
+    assertJsonEqual(<span class="apidocCodeKeywordSpan">csvToListofList</span>({
+        csv: csvFromListofList({colList, mode, rowList}),
+        mode
+    }), valExpect, mode);
+});
+// a csv BOM is dropped too
+assertJsonEqual(csvToListofList({
+    csv: "\ufeffaa\r\n1\r\n"
 ...</pre></li>
 
 <li>
@@ -1158,23 +755,21 @@ case "tsv":
 <span class="apidocCodeCommentSpan">
 // This function will close sqlite-database-connection &lt;db&gt;.
 
-</span>    // prevent segfault - do not close db if actions are pending
+</span>    let ptr;
+    // prevent segfault - do not close db if actions are pending
     assertOrThrow(
         db.busy === 0,
         `dbCloseAsync - cannot close db with ${db.busy} actions pending`
     );
-    // cleanup connPool
-    await Promise.all(db.connPool.map(async function (ptr) {
-        let val = ptr[0];
-        ptr[0] = 0n;
-        await dbCallAsync(
-            jsbatonCreate("_dbClose"),
-            [
-                val,
-                db.filename
-            ]
-        );
-    }));
+    ptr = db.ptrBox[0];
+    db.ptrBox[0] = 0n;
+    await dbCallAsync(
+        jsbatonCreate("_dbClose"),
+        [
+            ptr,
+            db.filename
+        ]
+    );
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
 
@@ -1195,40 +790,6 @@ await <span class="apidocCodeKeywordSpan">dbCloseAsync</span>(db);
 
 <li>
     <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastBlob" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastBlob">
-    function dbExecAndReturnLastBlob<span class="apidocSignatureSpan">(option)</span>
-    </a>
-    </h2>
-</li>
-<li>Description and source-code:<pre class="apidocCodePre">function dbExecAndReturnLastBlob(option) {
-<span class="apidocCodeCommentSpan">
-// This function will exec &lt;sql&gt; in &lt;db&gt;,
-// and return last-value retrieved from execution as raw blob/buffer.
-
-</span>    return dbExecAsync(Object.assign({
-        responseType: "lastblob"
-    }, option));
-}</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-        })
-    ),
-    []
-);
-// test dbExecAndReturnLastBlob null-case handling-behavior
-assertJsonEqual(
-    new TextDecoder().decode(
-        await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastBlob</span>({
-            db,
-            sql: "SELECT 0 WHERE 0"
-        })
-    ),
-    ""
-);
-// test dbExecAndReturnLastBlob string handling-behavior
-...</pre></li>
-
-<li>
-    <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastRow" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecAndReturnLastRow">
     function dbExecAndReturnLastRow<span class="apidocSignatureSpan">(option)</span>
     </a>
@@ -1245,7 +806,7 @@ assertJsonEqual(
     return result;
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-                "rra": 0,
+                "nnn": 6,
                 "rrb": -1.63694722,
                 "xxa": 34,
                 "xxb": 51,
@@ -1279,21 +840,21 @@ FROM (
     return result;
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-                    elem = elem.split(" ");
-                    return {
-                        date: elem[0],
-                        ii,
-                        priceClose: Number(elem[1])
-                    };
-                });
-                valActual = await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastTable</span>({
-                    bindList: {
-                        testDataSpx
-                    },
-                    db,
-                    sql: (`
-DROP TABLE IF EXISTS __sinefit_csv;
-CREATE TEMP TABLE __sinefit_csv AS
+        tableName: "__xlsx2",
+        textData: buf.buffer.slice(
+            buf.byteOffset,
+            buf.byteOffset + buf.length
+        )
+    })
+]);
+assertJsonEqual(await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastTable</span>({
+    db,
+    sql: "SELECT * FROM __xlsx1;"
+}), [
+    {"_": 1.5, aa: "2026-12-20", cc: 1, dd: 3},
+    {"_": null, aa: "2026-12-20 13:05:07", cc: "xx", dd: null},
+    {"_": null, aa: "12:00:00", cc: null, dd: null},
+    {"_": null, aa: "00:00:00", cc: null, dd: null},
 ...</pre></li>
 
 <li>
@@ -1313,21 +874,21 @@ CREATE TEMP TABLE __sinefit_csv AS
     }, option));
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-let valActual;
-sql = (
-    func === "SHA256"
-    ? `SELECT HEX(${func}(${arg}))`
-    : `SELECT ${func}(${arg})`
-);
-valActual = noop(
-    await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastValue</span>({
+    });
+});
+jstestIt((
+    "test sqlite-extension-stdev handling-behavior"
+), async function test_sqlite_extension_stdev() {
+    let db = await dbOpenAsync({});
+    // r28 2026-12-18: RANDOM1 in [0, 1), not constant - it gates orders
+    assertJsonEqual(await <span class="apidocCodeKeywordSpan">dbExecAndReturnLastValue</span>({
         db,
-        sql
-    })
-);
-assertJsonEqual(valActual, valExpect, {
-    sql,
-    valExpect
+        sql: (
+            "SELECT COUNT(DISTINCT x) = 100 AND MIN(x) &gt;= 0" +
+            " AND MAX(x) &lt; 1 AND AVG(x) BETWEEN 0.35 AND 0.65" +
+            " FROM (SELECT RANDOM1() AS x" +
+            " FROM GENERATE_SERIES(1, 100))"
+        )
 ...</pre></li>
 
 <li>
@@ -1361,28 +922,14 @@ assertJsonEqual(valActual, valExpect, {
     if (modeNoop) {
         return;
     }
-    if (bindByKey) {
-        Object.entries(bindList).forEach(function ([key, val]) {
+    // one loop - entries of an array are index-ordered and skip holes, as
+    // forEach does [r9 2026-12-18]
+    Object.entries(bindList).forEach(function ([key, val]) {
+        if (bindByKey) {
             baton = jsbatonSetValue(baton, undefined, `:${key}\u0000`);
-            baton = jsbatonSetValue(
-                baton,
-                undefined,
-                val,
-                bufi,
-                referenceList
-            );
-        });
-    } else {
-        bindList.forEach(function (val) {
-            baton = jsbatonSetValue(
-                baton,
-                undefined,
-                val,
-                bufi,
-                referenceList
-            );
-        });
-    }
+        }
+        baton = jsbatonSetValue(baton, undefined, val, bufi, referenceList);
+    });
     [
         baton, ...result
     ] = await dbCallAsync(
@@ -1393,36 +940,39 @@ assertJsonEqual(valActual, valExpect, {
             // 1. sql
             String(sql) + "\n;\nPRAGMA noop",
             // 2. bindList.length
-            (
-                bindByKey
-                ? Object.keys(bindList).length
-                : bindList.length
-            ),
+            Object.keys(bindList).length,
             // 3. bindByKey
             bindByKey,
             // 4. responseType
             (
-                responseType === "lastblob"
-                ? SQLITE_RESPONSETYPE_LASTBLOB
-                : responseType === "lastvalue"
+                responseType === "lastvalue"
                 ? SQLITE_RESPONSETYPE_LASTVALUE
                 : 0
             )
         ],
         "modeDbExec"
     );
+    // 1 is ignored; kept so a prebuilt addon of either age works.
+    // if-shape, not a ternary: node runs every line [owner 2026-12-18]
     result = result[0];
     if (!IS_BROWSER) {
-        result = cModule._jsbatonStealCbuffer(
-            baton.buffer,
-            0,
-            Number(
-                responseType !== "arraybuffer" &amp;&amp; responseType !== "lastblob"
-            )
-        );
+        result = cModule._jsbatonStealCbuffer(baton.buffer, 0, 1);
     }
     switch (responseType) {
-    case "arraybuffer"...
+    case "lastvalue":
+    case "list":
+        result = jsonParseArraybuffer(result);
+        break;
+    default:
+        result = jsonParseArraybuffer(result).map(function (table) {
+            let colList = table.shift();
+            return table.map(function (row) {
+                let dict = {};
+                colList.forEach(function (key, ii) {
+                    dict[key] = row[ii];
+                });
+                return dict;
+       ...
 }
 </pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
@@ -1445,19 +995,15 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
     <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecProfile" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.dbExecProfile">
     function dbExecProfile<span class="apidocSignatureSpan">({
-    limit = 20,
     lineLength = 80,
-    modeInit,
-    sqlLength = 256
+    modeInit
 })</span>
     </a>
     </h2>
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">function dbExecProfile({
-    limit = 20,
     lineLength = 80,
-    modeInit,
-    sqlLength = 256
+    modeInit
 }) {
 <span class="apidocCodeCommentSpan">
 // This function will profile dbExecAsync.
@@ -1465,10 +1011,8 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
 </span>    let result;
     if (modeInit &amp;&amp; !DB_EXEC_PROFILE_MODE) {
         DB_EXEC_PROFILE_MODE = Date.now();
-        DB_EXEC_PROFILE_SQL_LENGTH = sqlLength;
         process.on("exit", function () {
             console.error(dbExecProfile({
-                limit,
                 lineLength
             }));
         });
@@ -1478,7 +1022,7 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
     result.sort(function (aa, bb) {
         return ((bb.timeElapsed - aa.timeElapsed) || (bb.count - aa.count));
     });
-    result = result.slice(0, limit).map(function ({
+    result = result.slice(0, 20).map(function ({
         count,
         sql,
         timeElapsed
@@ -1571,7 +1115,7 @@ jstestIt((
         filename2 = filename;
         filename = modulePath.join(
             modulePath.dirname(filename),
-            `.dbFileSaveAsync.${moduleCrypto.randomUUID()}`
+            `.dbFileSaveAsync.${crypto.randomUUID()}`
         );
         try {
             await _dbFileLoad();
@@ -1582,7 +1126,7 @@ jstestIt((
     } else {
         await _dbFileLoad();
     }
-    return dbData[1 + 0];
+    return dbData[1];
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
     sql: "CREATE TABLE t01 AS SELECT 1 AS c01"
@@ -1632,21 +1176,21 @@ data = await dbExecAsync({
     });
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-        db,
-        filename: fileActual,
-        headerMissing: true,
-        mode: "tsv",
-        tableName: "__lgbm_table_preb"
-    });
-}
-await <span class="apidocCodeKeywordSpan">dbFileSaveAsync</span>({
-    db,
-    filename: `.tmp/test_lgbm_${sqlIi}.js.sqlite`
+let data;
+let db = await dbOpenAsync({});
+// test null-case handling-behavior
+dbFileLoadAsync({
+    modeNoop: true
 });
-assertJsonEqual(
-    noop(
-        await dbExecAndReturnLastRow({
-            db,
+await assertErrorThrownAsync(function () {
+    return <span class="apidocCodeKeywordSpan">dbFileSaveAsync</span>({
+        db,
+        filename: 0
+    });
+}, "invalid filename 0");
+await dbExecAsync({
+    db,
+    sql: "CREATE TABLE t01 AS SELECT 1 AS c01"
 ...</pre></li>
 
 <li>
@@ -1688,20 +1232,14 @@ assertJsonEqual(
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.dbOpenAsync">
     function dbOpenAsync<span class="apidocSignatureSpan">({
     afterFinalization,
-    filename = ":memory:",
-    flags,
-    threadCount = 1,
-    timeoutBusy = 5000
+    filename = ":memory:"
 })</span>
     </a>
     </h2>
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">async function dbOpenAsync({
     afterFinalization,
-    filename = ":memory:",
-    flags,
-    threadCount = 1,
-    timeoutBusy = 5000
+    filename = ":memory:"
 }) {
 <span class="apidocCodeCommentSpan">
 // This function will open and return sqlite-database-connection &lt;db&gt;.
@@ -1712,49 +1250,46 @@ assertJsonEqual(
 //   int flags,              /* Flags */
 //   const char *zVfs        /* Name of VFS module to use */
 // );
-    let connPool;
-    let db = {busy: 0, filename, ii: 0};
+    // r2 2026-12-18: one handle; threadCount and its round-robin pool had
+    // no caller. ptrBox is shared with the finalizer, which must not hold db.
+    let db = {busy: 0, filename};
+    let ptr;
     assertOrThrow(typeof filename === "string", `invalid filename ${filename}`);
-    connPool = await Promise.all(Array.from(new Array(
-        threadCount
-    ), async function () {
-        let [ptr] = await dbCallAsync(
-            jsbatonCreate("_dbOpen"),
-            [
-                // 0. const char *filename,   Database filename (UTF-8)
-                filename,
-                // 1. sqlite3 **ppDb,         OUT: SQLite db handle
-                undefined,
-                // 2. int flags,              Flags
-                flags ?? (
-                    SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI
-                ),
-                // 3. int timeoutBusy
-                timeoutBusy
-            ]
+    [ptr] = await dbCallAsync(
+        jsbatonCreate("_dbOpen"),
+        [
+            // 0. const char *filename,   Database filename (UTF-8)
+            filename,
+            // 1. sqlite3 **ppDb,         OUT: SQLite db handle
+            undefined,
+            // 2. int flags,              Flags
+            SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
+            // 3. int timeoutBusy
+            5000
+        ]
+    );
+    db.ptrBox = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
+    dbFinalizationRegistry.register(db, {afterFinalization, ptr: db.ptrBox});
+    if (!IS_BROWSER) {
+        // LGBM_DLOPEN, once; r2 2026-12-18: init holds the promise, so a
+        // concurrent open waits for the load instead of racing past it
+        let libLgbm = (
+            `${import.meta.dirname}/sqlmath/lib_lightgbm_` +
+            libPlatformArchExt()
         );
-        ptr = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
-        dbFinalizationRegistry.register(db, {afterFinalization, ptr});
-        return ptr;
-    }));
-    db.connPool = connPool;
-    if (!IS_BROWSER &amp;&amp; !DB_STATE.init) {
-        // LGBM_DLOPEN
-        let libLgbm = `lib_lightgbm_${libPlatformArchExt()}`;
-        DB_STATE.init = true;
-        libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
-        await moduleFs.promises.access(libLgbm).then(async function () {
+        DB_STATE.init ??= moduleFs.promises.access(
+            libLgbm
+        ).then(async function () {
             await dbExecAsync({
+                // bound - a quote in the install path broke the literal
+                bindList: [libLgbm],
                 db,
-                sql: (`
-SELECT LGBM_DLOPEN('${libLgbm}');
-                `)
+                sql: "SELECT LGBM_DLOPEN(?);"
             });
             DB_STATE.lgbm = true;
-        }).catch(noop);
-    }
-    return db;
-}</pre></li>
+        // r1 2026-12-18: reject handler covers only a missing...
+}
+</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
 # Platform Notes
 
@@ -1795,94 +1330,78 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
     tableName,
     textData
 }) {
-// This function will create table from imported csv/json &lt;textData&gt;.
+// This function will create table from imported csv/json/tsv/xlsx &lt;textData&gt;,
+// parsed by csvToListofList.
     let colList;
     let rowList;
-    let rowidList;
     let tmp;
     if (filename) {
-        textData = await moduleFs.promises.readFile(filename, "utf8");
+        textData = await moduleFs.promises.readFile(filename, (
+            mode === "xlsx"
+            ? undefined
+            : "utf8"
+        ));
     }
-    switch (mode) {
-    case "csv":
-        rowList = csvToListofList({
-            csv: textData
-        });
-        break;
-    case "tsv":
-        rowList = [];
-        textData.trimEnd().replace((/.+/g), function (line) {
-            rowList.push(line.split("\t"));
-        });
-        break;
-    // case "json":
-    default:
-        rowList = JSON.parse(textData);
-    }
-    if (!(typeof rowList === "object" &amp;&amp; rowList)) {
-        rowList = [];
-    }
-    // normalize rowList to list
-    if (!Array.isArray(rowList)) {
-        rowidList = [];
-        rowList = Object.entries(rowList).map(function ([
-            key, val
-        ]) {
-            rowidList.push(key);
-            return val;
-        });
-    }
-    // headerMissing
-    if (headerMissing &amp;&amp; (rowList.length &gt; 0 &amp;&amp; Array.isArray(rowList[0]))) {
-        rowList.unshift(Array.from(rowList[0]).map(function (ignore, ii) {
-            return String(ii + 1);
-        }));
-    }
-    // normalize rowList[ii] to list
-    if (rowList.length === 0) {
-        rowList.push([
-            "undefined"
-        ]);
-    }
-    if (!Array.isArray(rowList[0])) {
-        colList = Array.from(
-            new Set(
-                rowList.map(function (obj) {
-                    return Object.keys(obj);
-                }).flat()
-            )
-        );
-        rowList = rowList.map(function (obj) {
-            return colList.map(function (key) {
-                return obj[key];
-            });
-        });
-        rowList.unshift(colList);
-    }
-    // init colList
+    rowList = csvToListofList({
+        csv: textData,
+        headerMissing,
+        mode
+    });
     colList = rowList.shift();
-    // preserve rowid
-    if (rowidList) {
-        colList.unshift("rowid");
-        rowList.forEach(functio...
-}
-</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-SELECT
-    LGBM_DATASETFREE(data_test_handle),
-    LGBM_DATASETFREE(data_train_handle)
-FROM __lgbm_state;
-            `)
-        });
-        if (sqlPredictXxx === sqlPredictFile) {
-            <span class="apidocCodeKeywordSpan">dbTableImportAsync</span>({
-                db,
-                filename: fileActual,
-                headerMissing: true,
-                mode: "tsv",
-                tableName: "__lgbm_table_preb"
-            });
+    // normalize colList
+    tmp = new Set();
+    // Array.from visits holes - an xlsx blank header cell - as "", named _
+    colList = Array.from(colList, function (colName = "") {
+        let colName2;
+        let duplicate = 0;
+        colName = String(colName).trim();
+        colName = colName.replace((/\W/g), "_");
+        colName = colName.replace((/^[^A-Z_a-z]|^$/gm), "_$&amp;");
+        while (true) {
+            duplicate += 1;
+            colName2 = (
+                duplicate === 1
+                ? colName
+                : colName + "_" + duplicate
+            );
+            if (!tmp.has(colName2.toLowerCase())) {
+                tmp.add(colName2.toLowerCase());
+                return colName2;
+            }
         }
+    });
+    // create dbtable from rowList
+    await dbExecAsync({
+        bindList: {
+            rowList: JSON.stringify(rowList)
+        },
+        db,
+        // an empty rowList gives the same columns, so no special case
+        sql: (
+            `CREATE TABLE ${tableName} AS SELECT ` +
+            colList.map(function (colName, ii) {
+                return "value-&gt;&gt;" + ii + " AS \"" + colName + "\"";
+            }).join(",") +
+            " FROM JSON_EACH($rowList);"
+        )
+    });
+}</pre></li>
+<li>Example usage:<pre class="apidocCodePre">...
+    {"_1": "aa", "_2": null, "_3": "cc", "_4": "dd"}
+]);
+// csv text, json text, empty bytes - each not a spreadsheet
+await Promise.all([
+    "aa,bb\n1,2", "[1]", ""
+].map(async function (textData) {
+    await assertErrorThrownAsync(function () {
+        return <span class="apidocCodeKeywordSpan">dbTableImportAsync</span>({
+            db,
+            mode: "xlsx",
+            tableName: "__xlsx3",
+            textData: new TextEncoder().encode(textData).buffer
+        });
+    }, "not a spreadsheet");
+}));
 ...</pre></li>
 
 <li>
@@ -1892,34 +1411,24 @@ FROM __lgbm_state;
     </a>
     </h2>
 </li>
-<li>Description and source-code:<pre class="apidocCodePre">function debug(...argList) {
+<li>Description and source-code:<pre class="apidocCodePre">function debugInline(...argList) {
 <span class="apidocCodeCommentSpan">
 // This function will print &lt;argList&gt; to stderr and then return &lt;argList&gt;[0].
 
-</span>    consoleError("\n\ndebugInline");
-    consoleError(...argList);
-    consoleError("\n");
-    if (consoleError === Object) {
-        consoleError = console.error;
-    }
+</span>    console.error("\n\ndebugInline");
+    console.error(...argList);
+    console.error("\n");
     return argList[0];
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-        if (consoleError === Object) {
-            consoleError = console.error;
-        }
-        return argList[0];
-    }
-    return debug;
-}());
-<span class="apidocCodeKeywordSpan">debugInline</span>(); // coverage-hack
+                });
+            }, "not a spreadsheet");
+        }));
+    });
+});
 
-const JSBATON_ARGC = 8; //jslint-ignore-line
-const JSBATON_OFFSET_ALL = 512;
-const JSBATON_OFFSET_ARGV = 128;
-const JSBATON_OFFSET_BUFV = 192;
-// const JSBATON_OFFSET_ERRMSG = 48;
-const JSBATON_OFFSET_FUNCNAME = 8;
+// coverage - debugInline, kept for debugging [owner 2026-12-18]
+assertJsonEqual(<span class="apidocCodeKeywordSpan">debugInline</span>(1), 1);
 ...</pre></li>
 
 <li>
@@ -1936,19 +1445,19 @@ const JSBATON_OFFSET_FUNCNAME = 8;
 </span>    if (npm_config_mode_test &amp;&amp; mode !== "force") {
         return;
     }
-    await moduleFs.promises.copyFile(file1, file2, mode | 0);
+    await moduleFs.promises.copyFile(file1, file2);
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-jstestDescribe((
-"test_fsXxx"
 ), function test_fsXxx() {
 jstestIt((
     "test fsXxx handling-behavior"
 ), async function () {
-    await Promise.all([
+    // r20 2026-12-18: was 9 calls, no assert
+    let data = String(Date.now());
+    assertJsonEqual((await Promise.all([
         <span class="apidocCodeKeywordSpan">fsCopyFileUnlessTest</span>("", ""),
         fsExistsUnlessTest(""),
-        fsReadFileUnlessTest("", ""),
+        fsReadFileUnlessTest("", "", "{}"),
         fsWriteFileUnlessTest("", ""),
         //
         fsCopyFileUnlessTest(
@@ -1978,15 +1487,15 @@ jstestIt((
     }
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-"test_fsXxx"
-), function test_fsXxx() {
 jstestIt((
     "test fsXxx handling-behavior"
 ), async function () {
-    await Promise.all([
+    // r20 2026-12-18: was 9 calls, no assert
+    let data = String(Date.now());
+    assertJsonEqual((await Promise.all([
         fsCopyFileUnlessTest("", ""),
         <span class="apidocCodeKeywordSpan">fsExistsUnlessTest</span>(""),
-        fsReadFileUnlessTest("", ""),
+        fsReadFileUnlessTest("", "", "{}"),
         fsWriteFileUnlessTest("", ""),
         //
         fsCopyFileUnlessTest(
@@ -2136,71 +1645,6 @@ assertJsonEqual(valActual, valExpect, {
 
 <li>
     <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.libPlatformArchExt" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.libPlatformArchExt">
-    function libPlatformArchExt<span class="apidocSignatureSpan">()</span>
-    </a>
-    </h2>
-</li>
-<li>Description and source-code:<pre class="apidocCodePre">function libPlatformArchExt() {
-    let libArch = process.arch;
-    let libExt = process.platform;
-    let libPlatform = process.platform;
-    libExt = libExt.replace("darwin", "dylib");
-    libExt = libExt.replace("win32", "dll");
-    libExt = libExt.replace(libPlatform, "so");
-    return `${libPlatform}_${libArch}.${libExt}`;
-}</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-        ptr = [ptr.getBigInt64(JSBATON_OFFSET_ARGV + 0, true)];
-        dbFinalizationRegistry.register(db, {afterFinalization, ptr});
-        return ptr;
-    }));
-    db.connPool = connPool;
-    if (!IS_BROWSER &amp;&amp; !DB_STATE.init) {
-        // LGBM_DLOPEN
-        let libLgbm = `lib_lightgbm_${<span class="apidocCodeKeywordSpan">libPlatformArchExt</span>()}`;
-        DB_STATE.init = true;
-        libLgbm = `${import.meta.dirname}/sqlmath/${libLgbm}`;
-        await moduleFs.promises.access(libLgbm).then(async function () {
-            await dbExecAsync({
-                db,
-                sql: (`
-SELECT LGBM_DLOPEN('${libLgbm}');
-...</pre></li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.listOrEmptyList" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.listOrEmptyList">
-    function listOrEmptyList<span class="apidocSignatureSpan">(list)</span>
-    </a>
-    </h2>
-</li>
-<li>Description and source-code:<pre class="apidocCodePre">function listOrEmptyList(list) {
-<span class="apidocCodeCommentSpan">
-// This function will return &lt;list&gt; or empty-list if falsy.
-
-</span>    return list || [];
-}</pre></li>
-<li>Example usage:<pre class="apidocCodePre">...
-    await assertErrorThrownAsync(function () {
-        assertOrThrow(undefined, "undefined");
-    }, "undefined");
-    await assertErrorThrownAsync(function () {
-        assertOrThrow(undefined, new Error());
-    }, "");
-    // test listOrEmptyList null-case handling-behavior
-    assertJsonEqual(<span class="apidocCodeKeywordSpan">listOrEmptyList</span>(), []);
-    // test waitAsync null-case handling-behavior
-    await waitAsync();
-});
-});
-
-jstestDescribe((
-"test_childProcessSpawn2"
-...</pre></li>
-
-<li>
-    <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.noop" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.noop">
     function noop<span class="apidocSignatureSpan">(value)</span>
     </a>
@@ -2217,7 +1661,7 @@ jstestDescribe((
 // xValue does not allocate an aggregate-context with nhead=0, which
 // would pin nhead=0 for the life of the aggregate and alias
 // doublewinHead() onto doublewinBody(). ncol=2 additionally
-// overflows the 304-byte nhead=0 allocation, needing 2*184+48 = 416
+// overflows the 304-byte nhead=0 allocation, needing 2*160+48 = 368
 // bytes of head.
             assertJsonEqual(
                 <span class="apidocCodeKeywordSpan">noop</span>(
@@ -2324,7 +1768,7 @@ async function sqlmathInit() {
             ]
         );
         // test dbFileLoadAsync handling-behavior
-        dbFileLoadAsync({db, filename: "aa", modeTest});
+        dbFileLoadAsync({db, filename: "aa"});
         // test jsonParseArraybuffer handling-behavior
         jsonParseArraybuffer(new TextEncoder().encode("0"));
         // revert IS_BROWSER
@@ -2346,7 +1790,7 @@ jstestDescribe((
     });
 });
 
-export {
+jstestDescribe((
 ...</pre></li>
 
 <li>
@@ -2358,49 +1802,20 @@ export {
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">async function uvthreadpoolsizeGet() {
 <span class="apidocCodeCommentSpan">
-// This function will guess how many logical-processors on current-host.
+// This function will return how many logical-processors on current-host.
+// r1 2026-12-18: was sh + uname + wmic, which newer windows lacks.
 
-</span>    let uvthreadpoolsize;
-    await new Promise(function (resolve) {
-        let child;
-        child = moduleChildProcess.spawn(
-            "sh",
-            ["-c", (`
-    case "$(uname)" in
-    Darwin)
-        sysctl -n hw.logicalcpu
-        ;;
-    Linux)
-        nproc
-        ;;
-    *NT*)
-        wmic cpu get NumberOfLogicalProcessors | \
-            grep -v "NumberOfLogicalProcessors"
-        ;;
-    esac
-            `)],
-            {stdio: ["ignore", "pipe", "ignore"]}
-        );
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", function (chunk) {
-            uvthreadpoolsize = Number(chunk);
-        });
-        child.on("exit", resolve);
-    });
-    if (npm_config_mode_test) {
-        uvthreadpoolsize = undefined;
-    }
-    return uvthreadpoolsize || 4;
+</span>    return (await import("os")).availableParallelism();
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-        );
                         `)
                     ]
                 );
                 result = result.stdout.trim();
-                assertJsonEqual(result, "abcd1234|abcd1234");
+                assertJsonEqual(result, "abcd1234|abcd1234|1F8B");
             }()),
-            <span class="apidocCodeKeywordSpan">uvthreadpoolsizeGet</span>()
+            // r22: assert a truthy count - betadog sizes its pool from it
+            <span class="apidocCodeKeywordSpan">uvthreadpoolsizeGet</span>().then(assertOrThrow)
         ]);
     });
 });
@@ -2421,21 +1836,18 @@ jstestDescribe((
 <span class="apidocCodeCommentSpan">
 // This function will wait &lt;timeout&gt; ms.
 
-</span>    return new Promise(function (resolve) {
-        let ms = Number(timeout);
-        if (!Number.isFinite(ms)) {
-            ms = 0;
-        }
-        setTimeout(resolve, ms * !npm_config_mode_test);
+</span>    // node clamps a NaN or undefined delay to 1 ms
+    return new Promise(function (resolve) {
+        setTimeout(resolve, timeout * !npm_config_mode_test);
     });
 }</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
+    await assertErrorThrownAsync(function () {
+        assertOrThrow(undefined, "undefined");
     }, "undefined");
     await assertErrorThrownAsync(function () {
         assertOrThrow(undefined, new Error());
     }, "");
-    // test listOrEmptyList null-case handling-behavior
-    assertJsonEqual(listOrEmptyList(), []);
     // test waitAsync null-case handling-behavior
     await <span class="apidocCodeKeywordSpan">waitAsync</span>();
 });
@@ -2449,86 +1861,6 @@ jstestIt((
 
 <li>
     <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT32" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT32">
-    number LGBM_DTYPE_FLOAT32
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT64" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_FLOAT64">
-    number LGBM_DTYPE_FLOAT64
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT32" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT32">
-    number LGBM_DTYPE_INT32
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT64" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_DTYPE_INT64">
-    number LGBM_DTYPE_INT64
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_GAIN" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_GAIN">
-    number LGBM_FEATURE_IMPORTANCE_GAIN
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_SPLIT" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_FEATURE_IMPORTANCE_SPLIT">
-    number LGBM_FEATURE_IMPORTANCE_SPLIT
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSC" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSC">
-    number LGBM_MATRIX_TYPE_CSC
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSR" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_MATRIX_TYPE_CSR">
-    number LGBM_MATRIX_TYPE_CSR
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_CONTRIB" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_CONTRIB">
-    number LGBM_PREDICT_CONTRIB
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_LEAF_INDEX" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_LEAF_INDEX">
-    number LGBM_PREDICT_LEAF_INDEX
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_NORMAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_NORMAL">
     number LGBM_PREDICT_NORMAL
     </a>
@@ -2537,208 +1869,8 @@ jstestIt((
 
 <li>
     <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_RAW_SCORE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.LGBM_PREDICT_RAW_SCORE">
-    number LGBM_PREDICT_RAW_SCORE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_AUTOPROXY" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_AUTOPROXY">
-    number SQLITE_OPEN_AUTOPROXY
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_CREATE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_CREATE">
-    number SQLITE_OPEN_CREATE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_DELETEONCLOSE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_DELETEONCLOSE">
-    number SQLITE_OPEN_DELETEONCLOSE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_EXCLUSIVE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_EXCLUSIVE">
-    number SQLITE_OPEN_EXCLUSIVE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_FULLMUTEX" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_FULLMUTEX">
-    number SQLITE_OPEN_FULLMUTEX
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_DB" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_DB">
-    number SQLITE_OPEN_MAIN_DB
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_JOURNAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MAIN_JOURNAL">
-    number SQLITE_OPEN_MAIN_JOURNAL
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MEMORY" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_MEMORY">
-    number SQLITE_OPEN_MEMORY
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOFOLLOW" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOFOLLOW">
-    number SQLITE_OPEN_NOFOLLOW
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOMUTEX" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_NOMUTEX">
-    number SQLITE_OPEN_NOMUTEX
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_PRIVATECACHE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_PRIVATECACHE">
-    number SQLITE_OPEN_PRIVATECACHE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READONLY" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READONLY">
-    number SQLITE_OPEN_READONLY
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READWRITE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_READWRITE">
-    number SQLITE_OPEN_READWRITE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SHAREDCACHE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SHAREDCACHE">
-    number SQLITE_OPEN_SHAREDCACHE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUBJOURNAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUBJOURNAL">
-    number SQLITE_OPEN_SUBJOURNAL
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUPER_JOURNAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_SUPER_JOURNAL">
-    number SQLITE_OPEN_SUPER_JOURNAL
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_DB" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_DB">
-    number SQLITE_OPEN_TEMP_DB
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_JOURNAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TEMP_JOURNAL">
-    number SQLITE_OPEN_TEMP_JOURNAL
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TRANSIENT_DB" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_TRANSIENT_DB">
-    number SQLITE_OPEN_TRANSIENT_DB
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_URI" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_URI">
-    number SQLITE_OPEN_URI
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_WAL" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLITE_OPEN_WAL">
-    number SQLITE_OPEN_WAL
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_EXEC_PROFILE_DICT" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_EXEC_PROFILE_DICT">
-    object DB_EXEC_PROFILE_DICT
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_STATE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.DB_STATE">
-    object DB_STATE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
     <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_EXE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_EXE">
     string SQLMATH_EXE
-    </a>
-    </h2>
-</li>
-
-<li>
-    <h2>
-    <a href="#apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_NODE" id="apidoc.elem.%22.%2Fsqlmath.mjs%22.SQLMATH_NODE">
-    string SQLMATH_NODE
     </a>
     </h2>
 </li>

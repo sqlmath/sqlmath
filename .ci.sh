@@ -497,7 +497,7 @@ shSqlmathUpdate() {(set -e
             rm -rf ".$DIR"
             mv "$DIR" ".$DIR"
         fi
-        shRollupFetch asset_sqlmath_external_rollup.js
+        shRollupFetch asset_sqlmath_external_rollup.mjs
         shRollupFetch index.html
         shRollupFetch sqlmath_base.h
         shRollupFetch sqlmath_external_sqlite.c
@@ -514,7 +514,7 @@ shSqlmathUpdate() {(set -e
     then
         for FILE in \
             .ci.sh \
-            asset_sqlmath_external_rollup.js \
+            asset_sqlmath_external_rollup.mjs \
             cpplint.py \
             index.html \
             setup.py \
