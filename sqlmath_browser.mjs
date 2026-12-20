@@ -10,7 +10,8 @@ import {
     dbTableImportAsync,
     debugInline,
     noop,
-    sqlmathWebworkerInit
+    sqlmathWebworkerInit,
+    waitAsync
 } from "./sqlmath.mjs";
 let CRISPX = -0.5;
 let CRISPY = 0.5;
@@ -18,6 +19,7 @@ let {
     CodeMirror
 } = window;
 let DBTABLE_DICT = new Map();
+let DB_ATTACH_II = 0;
 let DB_CHART;
 let DB_DICT = new Map();
 let DB_EXEC_CHAIN = Promise.resolve();
@@ -26,15 +28,22 @@ let DB_MAIN;
 let DB_QUERY;
 let DEBOUNCE_DICT = Object.create(null);
 let UI_ANIMATE_DATENOW = Date.now();
-let UI_ANIMATE_DURATION = 250;
+let UI_ANIMATE_DURATION = 250; // REVIEWED r35: svgAnimateStep reads it
 let UI_ANIMATE_DURATION_INV = 1 / UI_ANIMATE_DURATION;
 let UI_ANIMATE_LIST = [];
 let UI_CONTEXTMENU = document.getElementById("contextmenu1");
 let UI_CONTEXTMENU_BATON;
+// right-click and long-press targets, one copy; a db title [item 4]
+let UI_CONTEXTMENU_TARGET = (
+    ".tocElemA[data-dbtype], .tocTitle[data-dbtype=\"dbtable\"], " +
+    "tr[data-dbtype=\"row\"]"
+);
 let UI_CRUD = document.getElementById("crudPanel1");
 let UI_CRUD_BATON;
 let UI_EDITOR;
-let UI_FILE_OPEN = document.createElement("input");
+let UI_FILE_OPEN = Object.assign(document.createElement("input"), {
+    type: "file"
+});
 let UI_FILE_SAVE = document.createElement("a");
 let UI_LOADING = document.getElementById("loadingPanel1");
 let UI_LOADING_COUNTER = 0;
@@ -48,7 +57,7 @@ let UI_RESIZE_WIDTH = window.innerWidth;
 let UI_ROW_HEIGHT = 16;
 let UI_VIEW_SIZE = 20;
 
-noop(debugInline);
+noop(debugInline); // REVIEWED r34: debug hook
 
 async function dbCloseWhenIdle(db) {
 // this function will close <db> once its pending queries finish, since
@@ -59,19 +68,22 @@ async function dbCloseWhenIdle(db) {
     await dbCloseAsync(db);
 }
 
-// REVIEWED r18: a user ATTACH named attach01 blocks it until detached
 async function dbFileAttachAsync({
     db,
     dbData
 }) {
 // this function will attach database <dbData> to <db>
+// a counter, never reused, keeps DB_DICT in name order [r35]
     let dbAttached;
-    let dbName = dbNameNext("attach{{ii}}", new Set(DB_DICT.keys()));
-    let isAttached;
+    let dbName;
+    DB_ATTACH_II += 1;
+    dbName = `attach${String(DB_ATTACH_II).padStart(2, "0")}`;
     dbAttached = await dbOpenAsync({
         filename: `file:${dbName}?mode=memory&cache=shared`
     });
     dbAttached.dbName = dbName;
+    // REVIEWED r38: set only after ATTACH - set first, a concurrent
+    // uiRenderDb closed the db mid-load [r37 reverted]
     try {
         await dbFileLoadAsync({
             db: dbAttached,
@@ -81,34 +93,18 @@ async function dbFileAttachAsync({
             db,
             sql: `ATTACH DATABASE '${dbAttached.filename}' AS ${dbName}`
         });
-        isAttached = true;
+        DB_DICT.set(dbName, dbAttached);
     } finally {
         // failed load or ATTACH - close handle, else it leaks in wasm
-        if (!isAttached) {
+        // REVIEWED r35: catch-and-rethrow is a jslint error
+        if (!DB_DICT.has(dbName)) {
             await dbCloseAsync(dbAttached);
         }
     }
-    DB_DICT.set(dbName, dbAttached);
-    // normalize order - REVIEWED r17: a one-Map sort is churn
-    DB_DICT = Array.from(DB_DICT.values());
-    DB_DICT = new Map([
-        DB_DICT.slice(0, 3),
-        DB_DICT.slice(3).sort(function (aa, bb) {
-            aa = aa.dbName;
-            bb = bb.dbName;
-            return (
-                aa < bb
-                ? -1
-                : 1
-            );
-        })
-    ].flat().map(function (db) {
-        return [
-            db.dbName, db
-        ];
-    }));
 }
 
+// REVIEWED r38, KEPT: one call site, but inlining it nests a loop in the
+// onDbAction switch
 function dbNameNext(template, bag) {
 // this function will get next incremental name in <bag> from given <template>
     let ii = 0;
@@ -132,12 +128,12 @@ function debounce(key, func, ...argList) {
     }
     val = {
         argList,
-        func: noop,
-        timerTimeout: setTimeout(function () {
-            delete DEBOUNCE_DICT[key];
-            val.func(...val.argList);
-        }, 250)
+        func: noop
     };
+    setTimeout(function () {
+        delete DEBOUNCE_DICT[key];
+        val.func(...val.argList);
+    }, 250);
     DEBOUNCE_DICT[key] = val;
     // if first-time, then immediately call <func>
     func(...argList);
@@ -198,16 +194,7 @@ SELECT
     LEFT JOIN __test1 ON __test1.col1 = __stock_historical.sym
     CROSS JOIN (SELECT random() FROM __stock_historical);
 
-DROP TABLE IF EXISTS chart.__stock_chart;
-CREATE TABLE chart.__stock_chart (
-    datatype TEXT NOT NULL,
-    series_index INTEGER,
-    xx REAL,
-    yy REAL,
-    series_label REAL,
-    xx_label TEXT,
-    options TEXT
-);
+${sqlChartCreate("chart.__stock_chart")}
 INSERT INTO chart.__stock_chart (datatype, options)
     SELECT
         'options' AS datatype,
@@ -273,7 +260,7 @@ INSERT INTO chart.__stock_chart (datatype, series_index, xx, yy)
     LEFT JOIN __stock_historical ON sym = series_label AND date = xx_label;
 UPDATE chart.__stock_chart
     SET
-        yy = yy * inv - 1
+        yy = 100 * (yy * inv - 1)
     FROM (
     --
     SELECT
@@ -305,20 +292,6 @@ async function demoTradebot() {
     let tmp;
     let tradebotState;
     // one chart ddl for every demo chart below
-    function sqlChartCreate(tableChart) {
-        return String(`
-DROP TABLE IF EXISTS ${tableChart};
-CREATE TABLE ${tableChart} (
-    datatype TEXT NOT NULL,
-    series_index INTEGER,
-    xx REAL,
-    yy REAL,
-    series_label REAL,
-    xx_label TEXT,
-    options TEXT
-);
-        `).trim();
-    }
     // any failure up to tradebot_state returns falsy - init falls back to
     // demoDefault; REVIEWED: a truncated file shows "malformed", rare
     try {
@@ -339,6 +312,7 @@ CREATE TABLE ${tableChart} (
     } catch (ignore) {
         return;
     }
+    // REVIEWED r35, KEPT: a TypeError as control flow is not simpler
     if (!tradebotState) {
         return;
     }
@@ -381,6 +355,8 @@ CREATE TABLE tradebot_intraday_month AS
 
 -- table - tradebot_tech_intra_day - insert - lmt
 DROP TABLE IF EXISTS tradebot_tech_intra_day;
+-- REVIEWED r35, KEPT: CREATE AS drops REAL affinity - the chart join
+-- then misses or loses its auto index
 CREATE TABLE tradebot_tech_intra_day(
     tname TEXT,
     xdate REAL,
@@ -426,41 +402,42 @@ INSERT INTO tradebot_tech_intra_day
         --
         SELECT '2e_spy_zcl', xdate, xdate2, spy_zcl FROM tradebot_tech_intra
     )
-    WHERE xdate AND tval IS NOT NULL;
+    WHERE tval IS NOT NULL;
 
 -- table - tradebot_tech_intra_month - insert - lmt
 DROP TABLE IF EXISTS tradebot_tech_intra_month;
 CREATE TABLE tradebot_tech_intra_month(
     tname TEXT,
     xdate REAL,
-    xdate2 REAL,
     tval REAL
 );
 INSERT INTO tradebot_tech_intra_month
-    SELECT * FROM tradebot_tech_intra_day WHERE xdate = xdate2;
+    SELECT tname, xdate, tval FROM tradebot_tech_intra_day WHERE xdate = xdate2;
 DELETE FROM tradebot_tech_intra_day
-    WHERE xdate < (SELECT datemkt0 FROM tradebot_state);
+    WHERE xdate < (SELECT datemkt0_beg FROM tradebot_state);
 ALTER TABLE tradebot_tech_intra_day DROP COLUMN xdate2;
-ALTER TABLE tradebot_tech_intra_month DROP COLUMN xdate2;
         `),
         [
-            "1 day",
-            "1 month",
-            "ytd",
-            "1 year",
-            "3 year",
-            "3 year reverse timeline"
-        ].map(function (dateInterval) {
+            ["1 day", "tradebot_intraday_day", 60, 1, "'-1 day'"],
+            // 5 min - today's rows come every 5 min; 15 bucketed two into
+            // one, last-insert wins [r42]
+            ["1 month", "tradebot_intraday_month", 5 * 60, 1, "'-1 month'"],
+            [
+                "ytd", "tradebot_historical", 1, 1,
+                "'start of year', '-1 day'"
+            ],
+            ["1 year", "tradebot_historical", 1, 1, "'-1 year'"],
+            ["3 year", "tradebot_historical", 1, 1, "'-3 year'"],
+            // sign -1: each point is the gain from it to the newest [r36]
+            [
+                "3 year reverse timeline", "tradebot_historical", 1, -1,
+                "'-3 year'"
+            ]
+        ].map(function ([
+            dateInterval, tableData, xstep, sign, dateModifier
+        ]) {
             let optionDict;
             let tableChart;
-            let tableData;
-            tableData = (
-                dateInterval === "1 day"
-                ? "tradebot_intraday_day"
-                : dateInterval === "1 month"
-                ? "tradebot_intraday_month"
-                : "tradebot_historical"
-            );
             tableChart = (
                 "chart._{{ii}}_tradebot_historical_" +
                 dateInterval.replace((
@@ -478,15 +455,9 @@ ALTER TABLE tradebot_tech_intra_month DROP COLUMN xdate2;
                     )
                 ),
                 xaxisTitle: "date",
-                xstep: (
-                    dateInterval === "1 day"
-                    ? 60
-                    : dateInterval === "1 month"
-                    ? 15 * 60
-                    : 1
-                ),
+                xstep,
                 xvalueConvert: (
-                    (dateInterval === "1 day" || dateInterval === "1 month")
+                    xstep > 1
                     ? "unixepochToTimeutc"
                     : "juliandayToDate"
                 ),
@@ -535,53 +506,22 @@ INSERT INTO ${tableChart} (datatype, options, series_index, series_label)
             SELECT '---- '
         )
     );
-DROP TABLE IF EXISTS __tmp1;
-CREATE TEMP TABLE __tmp1 AS
-    SELECT
-        *
-    FROM (SELECT DISTINCT xdate FROM ${tableData})
-    JOIN (SELECT MIN(xdate) AS aa, MAX(xdate) AS bb FROM ${tableData});
-UPDATE __tmp1
-    SET
-        aa = aa2
-    FROM (
-        SELECT
-            xdate AS aa2
-        FROM __tmp1
-        JOIN (
-            SELECT
-                MAX(aa,
-            ${
-                (
-                    dateInterval === "3 year reverse timeline"
-                    ? "DATE(bb, '-3 YEAR')"
-                    : dateInterval === "ytd"
-                    ? "DATE(STRFTIME('%Y', bb) || '-01-01', '-1 DAY')"
-                    : "DATE(bb, '-" + dateInterval + "')"
-                )
-            }
-                ) AS aa2
-            FROM (SELECT aa, bb FROM __tmp1 LIMIT 1)
-        )
-        WHERE
-            xdate <= aa2
-        ORDER BY
-            xdate DESC
-        LIMIT 1
-    );
 INSERT INTO ${tableChart} (datatype, xx, xx_label)
-    SELECT
+    SELECT DISTINCT
         'xx_label' AS datatype,
-        rownum AS xx,
+        ${(
+                xstep > 1
+                ? "UNIXEPOCH(xdate)"
+                : "JULIANDAY(xdate)"
+            )} AS xx,
         xdate AS xx_label
-    FROM (
-        SELECT
-            ROW_NUMBER() OVER (ORDER BY xdate ASC) AS rownum,
-            xdate
-        FROM __tmp1
-        WHERE
-            aa <= xdate AND xdate <= bb
-    );
+    FROM ${tableData}
+    -- from the last date on or before the cutoff, else from the first [r38]
+    WHERE xdate >= COALESCE((
+        SELECT MAX(xdate) FROM ${tableData} WHERE xdate <= (
+            SELECT DATE(MAX(xdate), ${dateModifier}) FROM ${tableData}
+        )
+    ), '');
 INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
     SELECT
         'yy_value' AS datatype,
@@ -614,13 +554,7 @@ INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
     LEFT JOIN ${tableData} ON sym = series_label AND xdate = xx_label;
 UPDATE ${tableChart}
     SET
-            ${
-                (
-                    dateInterval === "3 year reverse timeline"
-                    ? "yy = ROUND(100 * (1.0 / (yy * inv) - 1), 4)"
-                    : "yy = ROUND(100 * (yy * inv - 1), 4)"
-                )
-            }
+        yy = ROUND(100 * (POWER(yy * inv, ${sign}) - 1), 4)
     FROM (
     --
     SELECT
@@ -629,14 +563,7 @@ UPDATE ${tableChart}
     FROM (
         SELECT
             ROW_NUMBER() OVER (
-                PARTITION BY series_index ORDER BY xx
-            ${
-                (
-                    dateInterval === "3 year reverse timeline"
-                    ? "DESC"
-                    : "ASC"
-                )
-            }
+                PARTITION BY series_index ORDER BY ${sign} * xx
             ) AS rownum,
             yy,
             series_index
@@ -666,20 +593,24 @@ UPDATE ${tableChart}
         yy_today
     FROM ${tableChart}
     --
-    LEFT JOIN (
+    -- inner - a series with no end point, the ---- separators too, keeps its
+    -- bare label, not +00.00% [r40]
+    JOIN (
         SELECT
             series_index,
             yy_today
         FROM (
             SELECT
                 ROW_NUMBER() OVER (
-                    PARTITION BY series_index ORDER BY xx DESC
+                    PARTITION BY series_index ORDER BY ${sign} * xx DESC
                 ) AS rownum,
                 series_index,
                 yy AS yy_today
             FROM ${tableChart}
             WHERE
                 datatype = 'yy_value'
+                -- a NULL end point printed +00.00% [r37]
+                AND yy IS NOT NULL
         )
         WHERE
             rownum = 1
@@ -689,34 +620,8 @@ UPDATE ${tableChart}
         datatype = 'series_label'
     --
     ) AS __join1 WHERE __join1.rowid = ${tableChart}.rowid;
--- chart - tradebot_historical - normalize xx to unixepoch
-UPDATE ${tableChart}
-    SET
-        xx = ${(
-                (dateInterval === "1 day" || dateInterval === "1 month")
-                ? "UNIXEPOCH(xdate)"
-                : "JULIANDAY(xdate)"
-            )}
-    FROM (
-    --
-    SELECT
-        ${tableChart}.rowid,
-        --
-        xdate
-    FROM ${tableChart}
-    --
-    JOIN (
-        SELECT
-            xx,
-            xx_label AS xdate
-        FROM ${tableChart}
-        WHERE
-            datatype = 'xx_label'
-    ) USING (xx)
-    WHERE
-        datatype = 'yy_value'
-    --
-    ) AS __join1 WHERE __join1.rowid = ${tableChart}.rowid;
+-- REVIEWED r36, KEPT: zeroes the first bar of a series with no prior
+-- close row; unmeasured whether one exists
 INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
     SELECT
         'yy_value' AS datatype,
@@ -738,92 +643,50 @@ INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
             datatype = 'yy_value'
     )
     WHERE
-        ${(dateInterval === "1 day" || dateInterval === "1 month")};
+        ${xstep > 1};
 DELETE FROM ${tableChart} WHERE datatype = 'xx_label';
             `);
         }),
         [
-            "subindustry",
-            "stock"
-        ].map(function (grouping) {
+            [
+                "subindustry", "tradebot_position_category", "category",
+                "category", 5
+            ],
+            [
+                "stock", "tradebot_position_stock",
+                "printf('%s - %s', sym, company_name)", "sym", 2
+            ]
+        ].map(function ([
+            grouping, tableData, labelSql, xxLabel, seriesColor
+        ]) {
             return [
-                "performance",
-                "holding"
-            ].map(function (ptype) {
-                let columnData;
+                ["performance", "perc_gain_today", "percent gain"],
+                ["holding", "perc_holding", "percent holding"]
+            ].map(function ([
+                ptype, columnData, yaxisTitle
+            ]) {
                 let optionDict;
                 let sqlSelect;
                 let tableChart;
-                columnData = (
-                    ptype === "performance"
-                    ? "perc_gain_today"
-                    : "perc_holding"
-                );
                 optionDict = {
                     isBarchart: true,
                     title: `tradebot ${ptype} today by ${grouping}`,
                     xaxisTitle: grouping,
-                    yaxisTitle: (
-                        ptype === "performance"
-                        ? "percent gain"
-                        : "percent holding"
-                    ),
+                    yaxisTitle,
                     yvalueSuffix: " %"
                 };
-                sqlSelect = (
-                    grouping === "subindustry"
-                    ? (`
+                sqlSelect = (`
 SELECT
-        (CASE
-            WHEN (category LIKE 'index%') THEN 3
-            WHEN (category LIKE '___-') THEN 1
-            ELSE 5
-        END) AS series_color,
-        category LIKE '-%' AS is_dummy,
-        0 AS is_hidden,
-        printf('%05.4f%% - %s', ${columnData}, category) AS series_label,
-        ROW_NUMBER() OVER (
-            ORDER BY
-                grouping_index,
-                category != '----' DESC,
-                ${columnData} DESC
-        ) AS xx,
-        category AS xx_label,
-        ${columnData} AS yy
-    FROM (
-        SELECT
-            category,
-            grouping,
-            grouping_index,
-            ${columnData},
-            perc_holding
-        FROM tradebot_position_category
-        WHERE
-            grouping = 'subindustry'
-    )
-                    `)
-                    : (`
-SELECT
-        (CASE
-            WHEN (subindustry LIKE '___+') THEN 3
-            WHEN (subindustry LIKE '___-') THEN 1
-            ELSE 2
-        END) AS series_color,
-        0 AS is_dummy,
-        0 AS is_hidden,
-        printf(
-            '%+.4f%% - %s - %s - %s',
-            ${columnData},
-            'long',
-            sym,
-            company_name
-        ) AS series_label,
+        ${seriesColor} AS series_color,
+        printf('%+.4f%% - %s', ${columnData}, ${labelSql}) AS series_label,
         ROW_NUMBER() OVER (ORDER BY ${columnData} DESC) AS xx,
-        sym AS xx_label,
+        ${xxLabel} AS xx_label,
         ${columnData} AS yy
-    FROM tradebot_position_stock
-                    `)
-                );
+    FROM ${tableData}
+    -- a name sold today has holding 0 - it drew a 0% holding bar; its gain
+    -- still shows, as the category sum has it, and a held 0% gain too [r44]
+    WHERE perc_holding <> 0 OR ${columnData} <> 0
+                `);
                 tableChart = `chart._{{ii}}_tradebot_${grouping}_${ptype}`;
                 return (`
 -- chart - ${tableChart} - create
@@ -842,11 +705,7 @@ INSERT INTO ${tableChart} (
 )
     SELECT
         'series_label' AS datatype,
-        JSON_OBJECT(
-            'isDummy', is_dummy,
-            'isHidden', is_hidden,
-            'seriesColor', series_color
-        ) AS options,
+        JSON_OBJECT('seriesColor', series_color) AS options,
         xx AS series_index,
         series_label
     FROM __tmp1;
@@ -876,68 +735,40 @@ INSERT INTO ${tableChart} (
 DROP TABLE IF EXISTS __tmp1;
 CREATE TEMP TABLE __tmp1 AS
     SELECT
-        series_color,
         printf(
-            '%s %s',
-            xx_label,
-            series_label
+            '%s %s %s - %s',
+            TIME(time_filled),
+            buy_or_sell,
+            sym,
+            company_name
         ) AS series_label,
-        xx,
-        xx_label,
-        yy
-    FROM (
-        SELECT
-            (CASE
-                WHEN (subindustry LIKE '___+') THEN 3
-                WHEN (subindustry LIKE '___-') THEN 1
-                ELSE 2
-            END) AS series_color,
+        UNIXEPOCH(time_filled) AS xx,
+        ROUNDORZERO(
             (
-                buy_or_sell
-                || ' '
-                || sym
-                || ' - '
-                || company_name
-            ) AS series_label,
-            UNIXEPOCH(time_filled) AS xx,
-            TIME(time_filled) AS xx_label,
-            ROUNDORZERO(
-                (
-                    100 * 1.0 / asset_under_mgmt
-                    * IIF(buy_or_sell = 'buy', 1, -1)
-                    * order_value
-                ),
-                4
-            ) AS yy
-        FROM tradebot_account
-        JOIN tradebot_buysell_history
-        ORDER BY
-            time_filled
-    );
-DROP TABLE IF EXISTS chart._{{ii}}_tradebot_buysell_history;
-CREATE TABLE chart._{{ii}}_tradebot_buysell_history (
-    datatype TEXT NOT NULL,
-    series_index INTEGER,
-    xx REAL,
-    yy REAL,
-    series_label REAL,
-    xx_label TEXT,
-    options TEXT
-);
+                100.0 / asset_under_mgmt
+                * IIF(buy_or_sell = 'buy', 1, -1)
+                * order_value
+            ),
+            4
+        ) AS yy
+    FROM tradebot_account
+    JOIN tradebot_buysell_history
+    ORDER BY
+        time_filled;
+${sqlChartCreate("chart._{{ii}}_tradebot_buysell_history")}
 INSERT INTO chart._{{ii}}_tradebot_buysell_history (datatype, options)
     SELECT
         'options' AS datatype,
         '{
             "isBarchart": true,
-            "title": "tradebot buy/sell history today\\n[ updated '
-                || '${tradebotState.datenowUtc}'
-                || ' ]",
+            "title": "tradebot buy/sell history today\\n[ updated ${
+            tradebotState.datenowUtc
+        } ]",
             "xaxisTitle": "time",
             "xvalueConvert": "unixepochToTimeutc",
             "yaxisTitle": "buy/sell value as percentage of account",
             "yvalueSuffix": " %"
-        }' AS options
-    FROM tradebot_state;
+        }' AS options;
 INSERT INTO chart._{{ii}}_tradebot_buysell_history (
     datatype,
     options,
@@ -946,7 +777,7 @@ INSERT INTO chart._{{ii}}_tradebot_buysell_history (
 )
     SELECT
         'series_label' AS datatype,
-        JSON_OBJECT('seriesColor', series_color) AS options,
+        JSON_OBJECT('seriesColor', 2) AS options,
         __tmp1.rowid AS series_index,
         series_label
     FROM __tmp1;
@@ -964,17 +795,16 @@ INSERT INTO chart._{{ii}}_tradebot_buysell_history (
     FROM __tmp1;
         `),
         [
-            "1 day",
-            "1 month"
-        ].map(function (dateInterval) {
+            [
+                "1 day", "tradebot_tech_intra_day", 60,
+                "\n[ updated " + tradebotState.datenowUtc + " ]"
+            ],
+            ["1 month", "tradebot_tech_intra_month", 5 * 60, ""]
+        ].map(function ([
+            dateInterval, tableData, xstep, titleSuffix
+        ]) {
             let optionDict;
             let tableChart;
-            let tableData;
-            tableData = (
-                dateInterval === "1 day"
-                ? "tradebot_tech_intra_day"
-                : "tradebot_tech_intra_month"
-            );
             tableChart = (
                 "chart._{{ii}}_tradebot_tech_intra_" +
                 dateInterval.replace((
@@ -985,18 +815,10 @@ INSERT INTO chart._{{ii}}_tradebot_buysell_history (
                 title: (
                     "tradebot technical intraday - " +
                     dateInterval +
-                    (
-                        dateInterval === "1 day"
-                        ? "\n[ updated " + tradebotState.datenowUtc + " ]"
-                        : ""
-                    )
+                    titleSuffix
                 ),
                 xaxisTitle: "date",
-                xstep: (
-                    dateInterval === "1 day"
-                    ? 60
-                    : 5 * 60
-                ),
+                xstep,
                 xvalueConvert: "unixepochToTimeutc",
                 yaxisTitle: "percent gain",
                 yvalueSuffix: " %"
@@ -1018,11 +840,7 @@ INSERT INTO ${tableChart} (datatype, options, series_index, series_label)
     SELECT
         'series_label' AS datatype,
         JSON_OBJECT(
-            'isHidden', NOT tname IN (
-                -- '1a_stk_pct',
-                -- '1b_stk_lmt',
-                '2a_spy_prc'
-            )
+            'isHidden', tname != '2a_spy_prc'
         ) AS options,
         rownum AS series_index,
         tname AS series_label
@@ -1031,20 +849,11 @@ INSERT INTO ${tableChart} (datatype, options, series_index, series_label)
             ROW_NUMBER() OVER (ORDER BY tname) AS rownum,
             tname
         FROM (SELECT DISTINCT tname FROM ${tableData})
-        WHERE
-            tname IS NOT NULL
     );
-INSERT INTO ${tableChart} (datatype, xx, xx_label)
-    SELECT
-        'xx_label' AS datatype,
-        rownum AS xx,
-        xdate AS xx_label
-    FROM (
-        SELECT
-            ROW_NUMBER() OVER (ORDER BY xdate) AS rownum,
-            xdate
-        FROM (SELECT DISTINCT xdate FROM ${tableData})
-    );
+-- REVIEWED r35, KEPT: joining on xx, not xx_label, measured 0 matches or
+-- 13.8 s native, a hung page
+INSERT INTO ${tableChart} (datatype, xx_label)
+    SELECT DISTINCT 'xx_label', xdate FROM ${tableData};
 INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
     SELECT
         'yy_value' AS datatype,
@@ -1055,7 +864,6 @@ INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
         SELECT
             series_index,
             series_label,
-            xx,
             xx_label
         FROM (
             SELECT
@@ -1067,7 +875,6 @@ INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
         )
         JOIN (
             SELECT
-                xx,
                 xx_label
             FROM ${tableChart}
             WHERE
@@ -1077,159 +884,8 @@ INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
     LEFT JOIN ${tableData} ON tname = series_label AND xdate = xx_label;
 DELETE FROM ${tableChart} WHERE datatype = 'xx_label';
             `);
-        }),
-        (function () {
-            let tableChart = `chart._{{ii}}_tradebot_tech_hist_1_year`;
-            return (`
-${sqlChartCreate(tableChart)}
-
--- table - ${tableChart} - insert
-INSERT INTO ${tableChart} (datatype, options)
-    SELECT
-        'options' AS datatype,
-        '{
-            "title": "tradebot technical historical - 1 year",
-            "xaxisTitle": "date",
-            "xvalueConvert": "juliandayToDate",
-            "yaxisTitle": "percent gain",
-            "yvalueSuffix": " %"
-        }' AS options;
-INSERT INTO ${tableChart} (datatype, options, series_index, series_label)
-    SELECT
-        'series_label' AS datatype,
-        IIF(value <= 3, '{}', '{"isHidden": 1}') AS options,
-        value AS series_index,
-        (CASE
-            WHEN (value = 1) THEN
-                'spy'
-            WHEN (value = 2) THEN
-                'spy predicted linear - 2 month window'
-            WHEN (value = 3) THEN
-                'spy predicted sine - 2 month window'
-            WHEN (value = 4) THEN
-                'spy predicted linear+sine - 2 month window'
-            WHEN (value = 5) THEN
-                'spy predicted linear - 6 month window'
-            WHEN (value = 6) THEN
-                'spy predicted sine - 6 month window'
-            WHEN (value = 7) THEN
-                'spy predicted linear+sine - 6 month window'
-        END) AS series_label
-    FROM GENERATE_SERIES(1, 7);
-INSERT INTO ${tableChart} (datatype, xx, xx_label)
-    SELECT
-        'xx_label' AS datatype,
-        JULIANDAY(xdate) AS xx,
-        xdate AS xx_label
-    FROM (
-        SELECT DISTINCT
-            xdate
-        FROM tradebot_tech_histo
-        ORDER BY ttt DESC
-    );
-INSERT INTO ${tableChart} (datatype, series_index, xx, yy)
-    SELECT
-        'yy_value' AS datatype,
-        series_index,
-        xx,
-        yy
-    FROM (SELECT xx, xx_label FROM ${tableChart} WHERE datatype = 'xx_label')
-    LEFT JOIN (
-        SELECT
-            1 AS series_index,
-            xdate,
-            price_actual AS yy
-        FROM tradebot_tech_histo
-        --
-        UNION ALL
-        --
-        SELECT
-            2 AS series_index,
-            xdate,
-            price_linear_02 AS yy
-        FROM tradebot_tech_histo
-        --
-        UNION ALL
-        --
-        SELECT
-            3 AS series_index,
-            xdate,
-            price_sine_02 + __offset AS yy
-        FROM tradebot_tech_histo
-        JOIN (
-            SELECT
-                price_actual - price_sine_02 AS __offset
-            FROM tradebot_tech_histo
-            WHERE
-                ttt = 1
-        )
-        --
-        UNION ALL
-        --
-        SELECT
-            4 AS series_index,
-            xdate,
-            price_predicted_02 AS yy
-        FROM tradebot_tech_histo
-        --
-        UNION ALL
-        --
-        SELECT
-            5 AS series_index,
-            xdate,
-            price_linear_06 AS yy
-        FROM tradebot_tech_histo
-        --
-        UNION ALL
-        --
-        SELECT
-            6 AS series_index,
-            xdate,
-            price_sine_06 + __offset AS yy
-        FROM tradebot_tech_histo
-        JOIN (
-            SELECT
-                price_actual - price_sine_06 AS __offset
-            FROM tradebot_tech_histo
-            WHERE
-                ttt = 1
-        )
-        --
-        UNION ALL
-        --
-        SELECT
-            7 AS series_index,
-            xdate,
-            price_predicted_06 AS yy
-        FROM tradebot_tech_histo
-    ) ON xdate = xx_label
-    WHERE yy IS NOT NULL;
-DELETE FROM ${tableChart} WHERE datatype = 'xx_label';
-
--- table - ${tableChart} - normalize - yy
-UPDATE ${tableChart}
-    SET
-        yy = yy * __inv
-    FROM (
-        SELECT
-            100.0 / price_actual AS __inv
-        FROM tradebot_tech_histo
-        WHERE
-            ttt = (SELECT MAX(ttt) FROM tradebot_tech_histo)
-    );
-UPDATE ${tableChart}
-    SET
-        yy = ROUND(yy - __avg, 4)
-    FROM (
-        SELECT
-            MEDIAN(yy) AS __avg
-        FROM ${tableChart}
-        WHERE
-            series_index = 1
-    );
-            `);
-        }())
-    ].flat().flat().map(function (sql, ii) {
+        })
+    ].flat(2).map(function (sql, ii) {
         return sql.trim().replace((
             /\{\{ii\}\}/g
         ), String(ii).padStart(2, "0"));
@@ -1238,19 +894,11 @@ UPDATE ${tableChart}
     return true;
 }
 
-function domDivCreate(innerHTML) {
-// this function will return div-element with rendered <innerHTML>
-    let elem = document.createElement("div");
-    elem.innerHTML = innerHTML;
-    return elem;
-}
-
 function fileSave({
     buf,
     filename
 }) {
 // this function will save <buf> with given <filename>
-    // create new blob
     const url = URL.createObjectURL(new Blob([
         buf
     ]));
@@ -1308,7 +956,6 @@ async function init() {
             sql: `ATTACH DATABASE [${db.filename}] AS ${db.dbName};`
         });
     }));
-    UI_FILE_OPEN.type = "file";
     UI_EDITOR = CodeMirror.fromTextArea(document.querySelector(
         "#sqliteEditor1"
     ), {
@@ -1331,8 +978,7 @@ async function init() {
         ["#tocToggle1", "click", onTocToggle],
         [".dbExec", "click", onDbExec],
         [".dbcrudExec", "click", onDbcrudExec],
-        [".modalCancel", "click", onModalClose],
-        [".modalClose", "click", onModalClose],
+        [".modalCancel, .modalClose", "click", onModalClose],
         ["body", "click", onContextmenu],
         ["body", "contextmenu", onContextmenu],
         [UI_FILE_OPEN, "change", onDbAction],
@@ -1356,6 +1002,7 @@ async function init() {
             elem.addEventListener(evt, listener);
         });
     });
+    // REVIEWED r34: onscroll outside the listener table, a nit
     window.onscroll = uitableInitWithinView;
     window.scroll({
         behavior: "smooth",
@@ -1385,19 +1032,17 @@ async function init() {
         switch (key) {
         // REVIEWED r15: ?demo= before ?sqlDb= awaits the old DB_INIT
         case "demo":
-            switch (val) {
-            case "demoDefault":
-            case "demoTradebot":
-                modeDemo = undefined;
-                await DB_INIT;
-                // false if its db failed to load - init then renders anyway
-                isDemoDone = await (
-                    val === "demoDefault"
-                    ? demoDefault()
-                    : demoTradebot()
-                );
+            if (val !== "demoDefault" && val !== "demoTradebot") {
                 return;
             }
+            modeDemo = undefined;
+            await DB_INIT;
+            // false if its db failed to load - init then renders anyway
+            isDemoDone = await (
+                val === "demoDefault"
+                ? demoDefault()
+                : demoTradebot()
+            );
             return;
         case "jsScript":
             // same-origin only [reviewed 2026-11-09] - every gh-pages project
@@ -1477,9 +1122,7 @@ async function init() {
         await onDbExec({});
         return;
     }
-    if (
-        await demoTradebot()
-    ) {
+    if (await demoTradebot()) {
         return;
     }
     await demoDefault();
@@ -1510,11 +1153,11 @@ function onContextmenu(evt) {
         return;
     }
     // right-click - REVIEWED: modifier-click and shift+f10 keep the
-    // native menu, so crud has no keyboard path
-    if (ctrlKey || metaKey || shiftKey) {
-        return;
-    }
-    target = target.closest(`.tocElemA[data-dbtype], tr[data-dbtype="row"]`);
+    // native menu, so crud has no keyboard path; they fade ours too, or its
+    // stale baton ran on a later click [r42]
+    target = !(ctrlKey || metaKey || shiftKey) && target.closest(
+        UI_CONTEXTMENU_TARGET
+    );
     // keep the native menu off targets - editor paste needs it [r15]
     if (!target) {
         uiFadeOut(UI_CONTEXTMENU);
@@ -1535,7 +1178,7 @@ function onContextmenu(evt) {
         style
     }) {
         style.display = "none";
-        if (dataset.dbtype !== target.dataset.dbtype) {
+        if (!dataset.dbtype.split(" ").includes(target.dataset.dbtype)) {
             return;
         }
         switch (dataset.action) {
@@ -1547,6 +1190,8 @@ function onContextmenu(evt) {
         case "dbrowDelete":
         case "dbrowUpdate":
             // WITHOUT ROWID rows render rowid "null" - no row to act on
+            // REVIEWED r36, KEPT: a digit allowlist here would let dbrowUpdate
+            // drop its sanitizer; two guards beat one for sql built by string
             if (
                 target.dataset.rowid === undefined ||
                 target.dataset.rowid === "null"
@@ -1581,7 +1226,6 @@ async function onDbAction(evt) {
     let crud;
     let data;
     let target;
-    let title;
     target = evt.target.closest("[data-action]") || evt.target;
     action = evt.action || target.dataset.action;
     if (!action) {
@@ -1605,10 +1249,10 @@ async function onDbAction(evt) {
     case "dbrowInsert":
     case "dbrowUpdate":
     case "dbtableRename":
-        title = target.textContent.trim().replace(/\s+/g, " ");
+        // html collapses its whitespace [r37]
         UI_CRUD.querySelector(".modalTitle").innerHTML = (
             `${stringHtmlSafe(baton.dbtableFullname)}<br>` +
-            `${stringHtmlSafe(title)}`
+            `${stringHtmlSafe(target.textContent)}`
         );
         data = baton.colList.slice(1).map(function (col) {
             return `<option>${stringHtmlSafe(col)}</option>`;
@@ -1655,10 +1299,8 @@ TO
 INSERT INTO ${baton.dbtableFullname} (\n    ` +
                 baton.colListWritable.slice(1).map(sqlIdQuote).join(",\n    ") +
                 "\n) VALUES (\n" +
-                "    NULL,\n".repeat(
-                    Math.max(0, baton.colListWritable.length - 2)
-                ) +
-                "    NULL\n);"
+                baton.colListWritable.slice(1).fill("    NULL").join(",\n") +
+                "\n);"
             ), ""],
             dbrowUpdate: [(
                 `-- row - update
@@ -1681,6 +1323,7 @@ RENAME TO
         };
         crud = crud[action];
         UI_CRUD.querySelector("textarea").value = crud[0] + "\n";
+        // REVIEWED r34: a no-match sentinel selector trades this if for a hack
         if (crud[1]) {
             UI_CRUD.querySelectorAll(crud[1]).forEach(function (elem) {
                 elem.style.display = "table-row";
@@ -1718,6 +1361,8 @@ RENAME TO
     ) {
         throw new Error("tables were re-rendered - right-click again");
     }
+    // REVIEWED r41, KEPT: one switch is -2 lines, but jslint sorts cases, so
+    // it reorders ~60 lines
     switch (target === UI_FILE_OPEN && action) {
     case "dbAttach":
     case "dbOpen":
@@ -1766,8 +1411,7 @@ RENAME TO
             db: DB_MAIN,
             sql: `DETACH ${baton.dbName};`
         });
-        // REVIEWED r16: uiRenderDb closes it again, a no-op
-        await dbCloseWhenIdle(baton.db);
+        // uiRenderDb closes the detached db [r34]
         await uiRenderDb();
         return;
     case "dbExport":
@@ -1834,7 +1478,7 @@ DELETE FROM ${baton.dbtableFullname}
             rowList: data
         });
         fileSave({
-            buf: data || "",
+            buf: data,
             filename: `sqlite_table_${baton.dbtableName}.csv`
         });
         return;
@@ -2080,15 +1724,15 @@ async function onDbcrudExec({
     }
     // only "{{name}}", always quoted - the bare form ran sql [r23];
     // REVIEWED r25: a name that IS a placeholder hits the wrong object
-    sql = document.querySelector("#crudPanel1 textarea").value.replace((
+    sql = UI_CRUD.querySelector("textarea").value.replace((
         /"\{\{(\w+?)\}\}"/g
     ), function (match0, name) {
-        let val = document.querySelector(
-            `#crudPanel1 .crudInput-${name} .crudInput`
-        );
+        let val = UI_CRUD.querySelector(`.crudInput-${name} .crudInput`);
         if (!val) {
             return match0;
         }
+        // REVIEWED r40, KEPT: option.value collapses whitespace in a column
+        // name, textContent does not
         val = (
             val.tagName === "SELECT"
             ? val.selectedOptions[0]?.textContent ?? ""
@@ -2117,8 +1761,7 @@ function onKeyDown(evt) {
     if (!(/^[a-z]$/).test(key) && (/^Key[A-Z]$/).test(evt.code)) {
         key = evt.code.slice(3).toLowerCase();
     }
-    switch (evt.key) {
-    case "Escape":
+    if (evt.key === "Escape") {
         uiFadeOut(document.querySelector("#errorPanel1"));
         uiFadeOut(UI_CONTEXTMENU);
         // close crud-modal [r17]
@@ -2207,7 +1850,7 @@ function onTouchLongpress(evt) {
 // since ios safari never fires contextmenu-event
     const touch = evt.touches[0];
     // ignore wobble under 10px - ios fires touchmove for a held finger
-    if (evt.type === "touchmove" && touch && Math.hypot(
+    if (evt.type === "touchmove" && Math.hypot(
         touch.clientX - UI_LONGPRESS_XY[0],
         touch.clientY - UI_LONGPRESS_XY[1]
     ) < 10) {
@@ -2228,7 +1871,7 @@ function onTouchLongpress(evt) {
         // the editor would swallow its tap
         if (
             evt.touches.length !== 1 ||
-            !evt.target.closest(`.tocElemA[data-dbtype], tr[data-dbtype="row"]`)
+            !evt.target.closest(UI_CONTEXTMENU_TARGET)
         ) {
             return;
         }
@@ -2251,6 +1894,25 @@ function onTouchLongpress(evt) {
         }, 500);
         return;
     }
+}
+
+// REVIEWED r36, KEPT: series_label REAL - a TEXT change risks the r35
+// affinity trap
+function sqlChartCreate(tableChart) {
+// this function will return sql creating chart-table <tableChart>
+// REVIEWED r37: String() lets jslint accept the .trim()
+    return String(`
+DROP TABLE IF EXISTS ${tableChart};
+CREATE TABLE ${tableChart} (
+    datatype TEXT NOT NULL,
+    series_index INTEGER,
+    xx REAL,
+    yy REAL,
+    series_label REAL,
+    xx_label TEXT,
+    options TEXT
+);
+    `).trim();
 }
 
 function sqlIdQuote(name) {
@@ -2286,11 +1948,6 @@ function svgAnimate(elem, attrDict, mode) {
     let {
         translateY
     } = attrDict;
-    // skip animation if hidden - REVIEWED r15: no caller passes hidden
-    if (attrDict.visibility === "hidden") {
-        svgAttrSet(elem, attrDict);
-        return;
-    }
     Object.entries(attrDict).forEach(function ([
         fxattr, fxend
     ]) {
@@ -2312,7 +1969,6 @@ function svgAnimate(elem, attrDict, mode) {
             }
             fxstate.dpathList = dpathList;
             fxstate.fxbeg = fxbeg;
-            fxstateDict[fxattr] = fxstate;
             break;
         case "height":
         case "translateX":
@@ -2321,36 +1977,29 @@ function svgAnimate(elem, attrDict, mode) {
         case "x":
         case "y":
             fxstate.fxbeg = Number(
-                elem[fxattr2] ?? elem.getAttribute(fxattr) ?? 0
+                elem[fxattr2] ?? elem.getAttribute(fxattr)
             );
             if (fx_seriesShape) {
                 fxstate.fxbeg = fxstate.fxbeg || fxend;
             }
-            fxstateDict[fxattr] = fxstate;
             break;
-        case "visibility":
-            elem.setAttribute(fxattr, fxend);
-            return;
         default:
             throw new Error(`svgAnimate - invalid attribute - ${fxattr}`);
         }
+        fxstateDict[fxattr] = fxstate;
     });
+    // REVIEWED r34: per-frame entries and fx_ concat, unmeasured
     function svgAnimateStep() {
-        let fxprg = 1;
+        // past 1 when done - both readers sit behind !isDone [r37]
+        let fxprg = UI_ANIMATE_DURATION_INV * (UI_ANIMATE_DATENOW - datebeg);
         let isDone = datebeg + UI_ANIMATE_DURATION <= UI_ANIMATE_DATENOW;
         // superseded by a newer animation of this elem - drop from list
         if (svgAnimateStep.isCancelled) {
             return true;
         }
         // animate - linear fxnow, fxprg
-        if (!isDone) {
-            fxprg = (
-                UI_ANIMATE_DURATION_INV *
-                (UI_ANIMATE_DATENOW - datebeg)
-            );
-            if (mode === "easeout") {
-                fxprg = Math.sqrt(fxprg);
-            }
+        if (mode === "easeout") {
+            fxprg = Math.sqrt(fxprg);
         }
         Object.entries(fxstateDict).forEach(function ([
             fxattr, fxstate
@@ -2366,6 +2015,8 @@ function svgAnimate(elem, attrDict, mode) {
             // Perform the next step of the animation on "d"
             case "d":
                 // interpolate fxnow from dpathList, fxbeg
+                // REVIEWED r37: a letter-number position mismatch would tween
+                // NaN; every caller keeps one shape
                 if (!isDone) {
                     fxnow = fxbeg.map(function (char, ii) {
                         let num;
@@ -2378,12 +2029,9 @@ function svgAnimate(elem, attrDict, mode) {
                 }
                 elem.setAttribute("d", fxnow);
                 return;
-            case "height":
-            case "translateX":
-            case "translateY":
-            case "width":
-            case "x":
-            case "y":
+            // height, translateX, translateY, width, x, y - svgAnimate throws
+            // on any other key
+            default:
                 if (!isDone) {
                     fxnow = fxbeg + fxprg * (fxend - fxbeg);
                 }
@@ -2416,10 +2064,11 @@ function svgAnimate(elem, attrDict, mode) {
             );
         }
         // after the loop - y follows x, so the pivot lagged a frame [r18]
-        if (fx_rotate && elem.fx_x !== undefined) {
+        // its one caller animates x and y both, so both are set [r42]
+        if (fx_rotate) {
             elem.setAttribute(
                 "transform",
-                `rotate(-15 ${elem.fx_x} ${elem.fx_y || 0})`
+                `rotate(-15 ${elem.fx_x} ${elem.fx_y})`
             );
         }
         return isDone;
@@ -2433,11 +2082,13 @@ function svgAnimate(elem, attrDict, mode) {
 function svgAnimateCancel(elem) {
 // this function will cancel <elem>'s running animation, by flag - a
 // UI_ANIMATE_LIST.filter per call made each redraw O(n^2) in markers
+    // REVIEWED r41, KEPT: jslint rejects Object() without new
     if (elem.fx_step) {
         elem.fx_step.isCancelled = true;
     }
 }
 
+// REVIEWED r34: folding the switch into svgCrisp writes unread fx_ props
 function svgAttrSet(elem, attrDict = {}) {
 // this function will set-attribute items in <attrDict> to <elem>
     if (typeof elem === "string") {
@@ -2631,8 +2282,9 @@ SELECT * FROM ${dbName}.sqlite_schema WHERE type = 'table' ORDER BY tbl_name;
             const isNoRowid = (/\)[^)]*\bWITHOUT\s+ROWID\b[^)]*$/i).test(sql);
             dbtableIi += 1;
             baton = {
-                colList: [],
-                colListWritable: [],
+                // table_xinfo pushes the rest, once per baton [r41]
+                colList: ["rowid"],
+                colListWritable: ["rowid"],
                 db,
                 dbName,
                 dbtableFullname,
@@ -2667,9 +2319,8 @@ SELECT * FROM ${dbName}.sqlite_schema WHERE type = 'table' ORDER BY tbl_name;
             hashtag
         }) {
             return (`
-SELECT '${hashtag}' AS hashtag;
+SELECT '${hashtag}' AS hashtag, COUNT(*) AS rowcount FROM ${dbtableFullname};
 PRAGMA ${dbName}.table_xinfo(${dbtableName});
-SELECT COUNT(*) AS rowcount FROM ${dbtableFullname};
             `);
         });
         // one unreadable table, e.g. a virtual table whose module is not
@@ -2689,53 +2340,40 @@ SELECT COUNT(*) AS rowcount FROM ${dbtableFullname};
         });
         tmp.forEach(function (rowList) {
             let row0 = rowList[0];
+            // REVIEWED r40, KEPT: unshown that dbExecAsync never yields
+            // an empty result set
             if (!row0) {
                 return;
             }
             if (row0.hasOwnProperty("hashtag")) {
                 baton = dbtableDict.get(row0.hashtag);
-                return;
-            }
-            if (row0.hasOwnProperty("rowcount")) {
                 baton.rowCount = row0.rowcount;
                 return;
             }
-            if (row0.hasOwnProperty("cid")) {
-                // table_xinfo, not table_info, which skips generated
-                // columns that SELECT * returns - headers sat over the
-                // wrong cells. hidden 1 is a vtable hidden column, which
-                // SELECT * omits; hidden 2, 3 is generated, not writable
-                baton.colList = ["rowid"];
-                baton.colListWritable = ["rowid"];
-                rowList.forEach(function ({
-                    hidden,
-                    name
-                }) {
-                    // a column named rowid shadows the real one -
-                    // treat it as WITHOUT ROWID [r17]
-                    if (String(name).toLowerCase() === "rowid") {
-                        baton.sqlRowid = "NULL AS rowid";
-                    }
-                    if (hidden !== 1) {
-                        baton.colList.push(name);
-                    }
-                    if (!hidden) {
-                        baton.colListWritable.push(name);
-                    }
-                });
-            }
+            // the second result set [r37] is table_xinfo, not table_info,
+            // which skips generated columns that SELECT * returns - headers
+            // sat over the wrong cells. hidden 1 is a vtable hidden column,
+            // which SELECT * omits; hidden 2, 3 is generated, not writable
+            rowList.forEach(function ({
+                hidden,
+                name
+            }) {
+                // a column named rowid shadows the real one -
+                // treat it as WITHOUT ROWID [r17]
+                if (String(name).toLowerCase() === "rowid") {
+                    baton.sqlRowid = "NULL AS rowid";
+                }
+                if (hidden !== 1) {
+                    baton.colList.push(name);
+                }
+                if (!hidden) {
+                    baton.colListWritable.push(name);
+                }
+            });
         });
         return [db, dbtableList];
     }));
-    // set with the swap, so DOM and DBTABLE_DICT come from one call [r18]
-    dbtableListAll.forEach(function ([
-        db, dbtableList
-    ]) {
-        db.dbtableList = dbtableList;
-    });
     DBTABLE_DICT = dbtableDict;
-    // REVIEWED r27: the loop reads the live DB_DICT - a demo attach landing
-    // mid-render would throw
     ["#dbchartList1", "#dbqueryList1", "#dbtableList1"].forEach(function (
         selector
     ) {
@@ -2743,28 +2381,37 @@ SELECT COUNT(*) AS rowcount FROM ${dbtableFullname};
         elem.innerHTML = "";
         elem.style.minHeight = "";
     });
-    html = "";
-    DB_DICT.forEach(function ({
-        dbName,
-        dbtableList,
-        isDbchart,
-        isDbquery
-    }) {
+    // the render snapshot, not the live DB_DICT, where a demo attach landing
+    // mid-render threw [r27, r38]; dbtableList set with the swap, so DOM and
+    // DBTABLE_DICT come from one call [r18]
+    dbtableListAll.forEach(function ([
+        db, dbtableList
+    ]) {
+        const {
+            dbName,
+            isDbchart,
+            isDbmain,
+            isDbquery
+        } = db;
         // REVIEWED r23: dbtype on the db descriptors couples init to the toc
-        const dbtype = (
+        const [dbtype, tocTitle] = (
             isDbchart
-            ? "chart"
+            ? ["chart", "chart"]
             : isDbquery
-            ? "query"
-            : "table"
+            ? ["query", "query result"]
+            : ["table", `database ${dbName}`]
         );
-        html += `<div class="tocTitle">` + (
-            isDbchart
-            ? "chart"
-            : isDbquery
-            ? `query result`
-            : `database ${dbName}`
-        ) + `</div>`;
+        db.dbtableList = dbtableList;
+        // db save, detach from the title - an empty db has no table [item 4]
+        DBTABLE_DICT.set(`db_${dbName}`, {
+            db,
+            dbName,
+            dbtableFullname: dbName,
+            hashtag: `db_${dbName}`, // stale-render guard needs it
+            isDbmain
+        });
+        html += `<div class="tocTitle" data-dbtype="db${dbtype}"`;
+        html += ` data-hashtag="db_${dbName}">${tocTitle}</div>`;
         dbtableList.forEach(function (baton) {
             const {
                 colList,
@@ -2777,10 +2424,8 @@ SELECT COUNT(*) AS rowcount FROM ${dbtableFullname};
             document.querySelector(
                 `#db${dbtype}List1`
             ).appendChild(uitableCreate(baton));
-            html += `<a class="tocElemA"`;
-            html += ` data-hashtag="${hashtag}"`;
-            html += ` href="#${hashtag}"`;
-            html += ` data-dbtype="${dbtype}"`;
+            html += `<a class="tocElemA" data-dbtype="${dbtype}"`;
+            html += ` data-hashtag="${hashtag}" href="#${hashtag}"`;
             html += (
                 ` title="` +
                 stringHtmlSafe((
@@ -2792,6 +2437,8 @@ SELECT COUNT(*) AS rowcount FROM ${dbtableFullname};
                 }, undefined, 4)) +
                 `"`
             );
+            // REVIEWED r36, KEPT: a tbl_name baton key to skip this unquote
+            // nets 0
             html += `>${ii + 1}. ${dbtype} ${stringHtmlSafe(
                 dbtableName.slice(1, -1).replace((/""/g), "\"")
             )}</a>\n`;
@@ -2823,10 +2470,7 @@ async function uiTryCatch(func, ...argList) {
         // awaits DB_INIT, which is a uiTryCatch [2026-11-09]
         waitAsync(500).then(function () {
             UI_LOADING_COUNTER -= 1;
-            if (
-                UI_LOADING_COUNTER === 0 &&
-                UI_LOADING.style.visibility === "visible"
-            ) {
+            if (UI_LOADING_COUNTER === 0) {
                 uiFadeOut(UI_LOADING);
             }
         });
@@ -2855,8 +2499,7 @@ DROP TABLE IF EXISTS temp.__chart_options1;
 CREATE TEMP TABLE __chart_options1 AS
     SELECT
         JSON(options) AS options,
-        CASTREALORZERO(1.0 / options->>'$.xstep') AS xstep_inv,
-        CASTREALORZERO(1.0 / options->>'$.ystep') AS ystep_inv
+        CASTREALORZERO(1.0 / options->>'$.xstep') AS xstep_inv
     FROM (
         SELECT options
         FROM main.${dbtableName}
@@ -2885,12 +2528,13 @@ CREATE TEMP TABLE __chart_series_xy1 AS
                 --
                 series_index,
                 IIF(xstep_inv, ROUND(xstep_inv * xx), xx) AS xx,
-                IIF(ystep_inv, ROUND(ystep_inv * yy), yy) AS yy
+                yy
             FROM main.${dbtableName}
             JOIN __chart_options1
             WHERE
                 datatype = 'yy_value'
-                AND xx IS NOT NULL
+                -- drops NULL and Infinity, which made pointX NaN [r37]
+                AND ABS(xx) < 9e999
         )
     )
     WHERE
@@ -2956,17 +2600,11 @@ SELECT
     )
     -- calculate uichart.xdataDxx
     JOIN (
-        SELECT
-            NULLIF(MIN(ABS(xx - xx_prv)), 0) AS xdataDxx
+        SELECT MIN(dxx) AS xdataDxx
         FROM (
-            SELECT
-                xx,
-                LAG(xx, 1, NULL) OVER (ORDER BY xx) AS xx_prv
-            FROM (
-                SELECT DISTINCT
-                    xx
-                FROM __chart_series_xy1
-            )
+            SELECT xx - LAG(xx) OVER (ORDER BY xx) AS dxx
+            FROM __chart_series_xy1
+            GROUP BY xx
         )
     );
         `)
@@ -2976,6 +2614,7 @@ SELECT
     contentElem.querySelector(".uitable").style.display = "none";
     elemUichart.style.display = "flex";
     elemUichart.style.height = `${elemUichartHeight}px`;
+    // REVIEWED r34: title <br> via css pre-line would edit index.html
     elemUichart.innerHTML = (`
 <div
     class="uichartNav"
@@ -3018,6 +2657,7 @@ SELECT
         <clipPath class="uichartClip" id="uichartClip${baton.dbtableIi}">
             <rect fill="none" height="0" width="0" x="0" y="0"></rect>
         </clipPath>
+        <!-- REVIEWED r48: pointer-events none on ticks is in index.html css -->
         <g class="uichartGridlineList"></g>
         <g class="uichartAxistickList"></g>
         <g class="uichartSeriesList"></g>
@@ -3157,11 +2797,7 @@ SELECT
         elemTspan = svgAttrSet("tspan");
         elemTspan.textContent = numberFormat({
             modeTick: true,
-            num: (
-                isXaxis
-                ? xlabelList[tickx - 1] ?? tickx
-                : tickx
-            ),
+            num: tickx,
             xOrY: (
                 isXaxis
                 ? "x"
@@ -3251,46 +2887,36 @@ SELECT
     }) {
     // this function will format <num> with axis <xOrY>'s uichart options
         const convert = uichart[xOrY + "valueConvert"];
-        const prefix = uichart[xOrY + "valuePrefix"];
         const step = uichart[xOrY + "step"];
         const suffix = uichart[xOrY + "valueSuffix"];
+        // a label replaces its 1-based xx; ylabelList is undefined
+        num = uichart[xOrY + "labelList"]?.[num - 1] ?? num;
         if (step && typeof num === "number") {
             // 15 significant digits - 3 * 0.1 printed 0.30000000000000004 [r22]
-            num = Number(Number(num * step).toPrecision(15));
+            num = Number((num * step).toPrecision(15));
         }
         switch (convert) {
         case "juliandayToDate":
-            num = new Date((num - 2440587.5) * 86400 * 1000);
-            num = (
+            num = new Date((num - 2440587.5) * 86400 * 1000).toUTCString(
+            ).slice((
                 modeTick
-                ? num.toUTCString().slice(5, 16)
-                : num.toUTCString().slice(0, 16)
-            );
-            break;
-        case "unixepochToTimelocal":
-            num = new Date(num * 1000);
-            num = (
-                modeTick
-                ? num.toLocaleTimeString()
-                : num.toLocaleString()
-            );
+                ? 5
+                : 0
+            ), 16);
             break;
         case "unixepochToTimeutc":
-            num = new Date(num * 1000);
+            // a tick printed time only, so a 1-month axis had no date - tick
+            // "19 Dec 13:05:00", seconds for buysell fills [r44], tooltip
+            // unchanged [r43]
+            num = new Date(num * 1000).toUTCString();
             num = (
                 modeTick
-                ? num.toUTCString().slice(17)
-                : num.toUTCString()
+                ? num.slice(5, 12) + num.slice(17, 25)
+                : num
             );
             break;
         }
-        if (prefix) {
-            num = prefix + num;
-        }
-        if (suffix) {
-            num += suffix;
-        }
-        return String(num);
+        return String(num) + (suffix ?? "");
     }
     function onCanvasTouch(evt) {
     // this function will handle touchscreen <evt> on canvas-area:
@@ -3318,6 +2944,7 @@ SELECT
         });
         let dmin;
         let dspan;
+        let pivot = 0.5;
         let spanNow;
         let spanOld;
         // touchstart, touchend - re-anchor gesture to remaining fingers
@@ -3337,6 +2964,8 @@ SELECT
             };
             return;
         }
+        // REVIEWED r37, KEPT: folding the count into direction is -6, but
+        // untested on a touch device
         if (!touchState || fingerList.length > 2) {
             return;
         }
@@ -3379,15 +3008,12 @@ SELECT
                 touchState.fingerList[0].xfrac + touchState.fingerList[1].xfrac
             );
             dspan *= spanOld / spanNow;
-            dmin -= dspan * 0.5 * (fingerList[0].xfrac + fingerList[1].xfrac);
+            pivot = 0.5 * (fingerList[0].xfrac + fingerList[1].xfrac);
+            dmin -= dspan * pivot;
         } else {
             return;
         }
-        xzoomFromDisplayed(dmin, dspan, (
-            touchState.direction === "pan"
-            ? 0.5
-            : 0.5 * (fingerList[0].xfrac + fingerList[1].xfrac)
-        ));
+        xzoomFromDisplayed(dmin, dspan, pivot);
         // uichartRedraw - uichartZoom
         uichartRedraw();
     }
@@ -3404,8 +3030,7 @@ SELECT
         // floor - scrolls the page instead of stalling it [r18, r21]
         if (
             evt.deltaY > 0 &&
-            (xzoomMin ?? xdataMin) <= xdataMin &&
-            (xzoomMax ?? xdataMax) >= xdataMax
+            xzoomMin === undefined
         ) {
             return;
         }
@@ -3459,14 +3084,16 @@ SELECT
         let tooltipWidth;
         let tooltipX;
         let tooltipY;
+        // REVIEWED r34: rect inline runs over 80 cols
         rect = elemCanvasFixed.getBoundingClientRect();
         mouseX = Math.round(evt.clientX - rect.left - plotLeft);
-        // if mouse is outside canvas-area, then return
-        if (!(0 <= mouseX && mouseX <= plotWidth)) {
-            return;
-        }
-        // get closest-series-point to mouse as pointHovered
+        // get closest-series-point to mouse as pointHovered - the table holds
+        // 0..plotWidth only, so outside the plot it is undefined [r40]
         pointObj = xpixelToPointDictHovered[mouseX];
+        // REVIEWED r38: isHidden is load-bearing - after hide-all, the redraw
+        // leaves the hover table on a hidden series [r37 comment was wrong]
+        // REVIEWED r39, KEPT: resetting the table in redraw does not cover a
+        // hide whose redraw is still pending
         if (
             !pointObj ||
             pointObj === pointHovered ||
@@ -3484,11 +3111,13 @@ SELECT
         } = pointHovered;
         let xlabel;
         let ylabel;
-        if (redrawTimer || pointY === undefined) {
+        // redraw pending - pointX, pointY are stale and redraw hides the
+        // tooltip; REVIEWED r36, KEPT: the mid-function let is jslint-ignored
+        if (redrawTimer) {
             return;
         }
         xlabel = numberFormat({
-            num: xlabelList[xval - 1] ?? xval,
+            num: xval,
             xOrY: "x"
         });
         ylabel = numberFormat({
@@ -3527,22 +3156,14 @@ SELECT
             translateX: tooltipX,
             translateY: tooltipY
         }, "easeout");
-        [
-            true, false
-        ].forEach(function (isXaxis, ii) {
-            let d;
-            if (isXaxis) {
-                d = xaxisTranslate(xval) + CRISPX;
-                d = `M ${d} 0 L ${d} ${canvasHeight}`;
-            } else {
-                d = yaxisTranslate(yval) + CRISPY;
-                d = `M 0 ${d} L ${canvasWidth} ${d}`;
-            }
-            svgAnimate(elemCrosshairList.children[ii], {
-                d,
-                visibility: "visible"
-            }, "easeout");
-        });
+        svgAnimate(elemCrosshairList.children[0], {
+            d: `M ${pointX + CRISPX} 0 L ${pointX + CRISPX} ${canvasHeight}`
+        }, "easeout");
+        svgAnimate(elemCrosshairList.children[1], {
+            d: `M 0 ${pointY + CRISPY} L ${canvasWidth} ${pointY + CRISPY}`
+        }, "easeout");
+        elemCrosshairList.children[0].setAttribute("visibility", "visible");
+        elemCrosshairList.children[1].setAttribute("visibility", "visible");
     }
     function onPointUnhover() {
     // this function will handle <evt> when mouse un-hover from point
@@ -3568,9 +3189,11 @@ SELECT
             onSeriesUnhover();
             return;
         }
-        if (series !== seriesHovered) {
-            onSeriesUnhover();
+        // same series - its hover is already drawn [r35]
+        if (series === seriesHovered) {
+            return;
         }
+        onSeriesUnhover();
         seriesHovered = series;
         // darken series-color - REVIEWED r23: a css filter is untested on ios
         if (isBarchart) {
@@ -3585,6 +3208,7 @@ SELECT
                     ")"
                 );
             });
+            // REVIEWED r34: O(bars) recolor; group fill needs a browser check
             seriesHovered.pointListSeries.forEach(function (pointObj) {
                 pointObj.elemPoint.setAttribute("fill", seriesColor);
             });
@@ -3656,10 +3280,8 @@ SELECT
             return;
         }
         target = evt.target.closest("[data-action]");
-        if (!target) {
-            return;
-        }
-        action = target.dataset.action;
+        // no target - undefined matches no case [r36]
+        action = target?.dataset.action;
         switch (action) {
         case "uichartSeriesHideAll":
         case "uichartSeriesShowAll":
@@ -3674,9 +3296,6 @@ SELECT
                 seriesList.forEach(function (series) {
                     uichartSeriesHideOrShow(series, modeHide);
                 });
-                // each show hovered its series - unhover, else the last one
-                // stays thick and highlighted, stuck on touch, no mouseleave
-                onSeriesUnhover();
             }
             uichartRedraw();
             await waitAsync(200);
@@ -3688,6 +3307,9 @@ SELECT
                 seriesList[target.dataset.seriesIi],
                 modeHide
             );
+            // a touch legend show stays highlighted till hover [r17]; a hide
+            // unhovers - show-all no longer hovers then unhovers each [r46]
+            onSeriesHover(seriesList[target.dataset.seriesIi]);
             uichartRedraw();
             return;
         }
@@ -3715,12 +3337,12 @@ SELECT
             return;
         }
         redrawTimer = undefined;
-        // plot margins - 32 bottom and right, plotLeft re-measured from the
-        // y labels below
+        // plot margins - 32 bottom and right, 32 left until plotLeft is
+        // measured from the y labels below
         plotTop = 16;
-        plotHeight = canvasHeight - plotTop - 32;
-        plotLeft = 32;
-        plotWidth = canvasWidth - plotLeft - 32;
+        // floor 1 - a hidden 0-size canvas put NaN ticks in the svg [r36]
+        plotHeight = Math.max(1, canvasHeight - plotTop - 32);
+        plotWidth = Math.max(1, canvasWidth - 64);
         //
         // calculate axisMax, axisMin - start
         //
@@ -3737,13 +3359,14 @@ SELECT
             let tickxList;
             let tickxMax;
             let tickxMin;
-            let tickxPrv;
             //
             // if isXaxis, then calculate xaxismax, xaxismin
             //
             if (isXaxis) {
                 axisMax = Math.min(xdataMax, xzoomMax ?? xdataMax);
                 axisMin = Math.max(xdataMin, xzoomMin ?? xdataMin);
+                // REVIEWED r42, KEPT: xzoomFromDisplayed already keeps these
+                // bounds, but this is the one home if a new xzoom writer lands
                 // ensure xaxisMax - xaxisMin >= 4 * xdataDxx
                 if (axisMax - axisMin < 4 * xdataDxx) {
                     axisMax = Math.min(xdataMax, axisMin + 4 * xdataDxx);
@@ -3757,59 +3380,36 @@ SELECT
             //
             // if not isXaxis, then calculate yaxisMax, yaxisMin
             //
-            // if isBarchart, then make sure yaxis is visible
+            // if isBarchart, then make sure yaxis is visible - REVIEWED r36,
+            // KEPT: its pad plus floor adds a tick below 0; a fix adds a branch
             if (!isXaxis && isBarchart) {
                 axisMax = 0;
                 axisMin = 0;
             }
             seriesList.forEach(function (series) {
-                const xhi = xaxisMax + 0.5 * xdataDxx;
-                const xlo = xaxisMin - 0.5 * xdataDxx;
-                let ii;
-                let nn;
-                let xcropEnd;
-                let xcropStart;
-                let {
+                const {
                     xdata,
                     ydata
                 } = series;
-                let yval;
+                const xhi = xaxisMax + 0.5 * xdataDxx;
+                const xlo = xaxisMin - 0.5 * xdataDxx;
                 if (isXaxis || series.isHidden) {
                     return;
                 }
-                nn = xdata.length;
-                // REVIEWED r19: the crop skips off-range series, 5y zoom
                 // crop to [xaxisMin - dxx/2, xaxisMax + dxx/2], so a visible
-                // edge point is autoscaled and an invisible one is not
-                if (xlo <= xdata[0] && xdata[nn - 1] <= xhi) {
-                    xcropEnd = nn;
-                    xcropStart = 0;
-                // xdata outside xcrop-range
-                } else if (xdata[nn - 1] < xlo || xhi < xdata[0]) {
-                    xcropEnd = 0;
-                    xcropStart = 0;
-                } else {
-                    ii = 0;
-                    while (ii < nn && xdata[ii] < xlo) {
-                        ii += 1;
-                    }
-                    xcropStart = ii;
-                    while (ii < nn && xdata[ii] <= xhi) {
-                        ii += 1;
-                    }
-                    xcropEnd = ii;
-                }
-                // calculate yaxisMax, yaxisMin
-                ii = xcropStart;
-                while (ii < xcropEnd) {
-                    yval = ydata[ii];
-                    // skip Infinity too - it made every axis value NaN
-                    if (Number.isFinite(yval)) {
+                // edge point is autoscaled and an invisible one is not; one
+                // O(n) pass, as the redraw point loop is O(n) anyway [r35,
+                // was r19 fast paths]; skip Infinity - it made axes NaN
+                ydata.forEach(function (yval, ii) {
+                    if (
+                        xlo <= xdata[ii] &&
+                        xdata[ii] <= xhi &&
+                        Number.isFinite(yval)
+                    ) {
                         axisMax = Math.max(axisMax ?? yval, yval);
                         axisMin = Math.min(axisMin ?? yval, yval);
                     }
-                    ii += 1;
-                }
+                });
             });
             axisMax = axisMax ?? 0;
             axisMin = axisMin ?? 0;
@@ -3817,12 +3417,8 @@ SELECT
             axisMax += 0.01 * (axisMax - axisMin);
             axisMin -= 0.01 * (axisMax - axisMin);
             if (axisMax === axisMin) {
-                axisMax = Math.max(0.99 * axisMax, 1.01 * axisMax);
-                axisMin = Math.min(0.99 * axisMin, 1.01 * axisMin);
-            }
-            if (axisMax === axisMin) {
-                axisMax += 1;
-                axisMin -= 1;
+                axisMin -= 0.01 * Math.abs(axisMin) || 1;
+                axisMax = 2 * axisMax - axisMin;
             }
             //
             // add/remove elemGridline, elemTick, elemTicklabel
@@ -3834,15 +3430,12 @@ SELECT
                 : (axisMax - axisMin) * 72 / plotHeight
             ) || 1;
             // normalize tickInterval to within 0...10
-            tickExponent = Math.pow(
-                10,
-                Math.floor(Math.log(tickInterval) / Math.LN10)
-            );
+            tickExponent = Math.pow(10, Math.floor(Math.log10(tickInterval)));
             tickInterval = tickInterval / tickExponent;
             // round tickInterval to 1, 2, 5, or 10
-            Array.from([
+            [
                 1, 2, 5, 10
-            ]).some(function (multiple, ii, list) {
+            ].some(function (multiple, ii, list) {
                 tickMultiple = multiple;
                 return (
                     2 * tickInterval <=
@@ -3861,16 +3454,16 @@ SELECT
             while (true) {
                 tickxList.push(tickx);
                 tickx = floatCorrect(tickx + tickInterval);
-                // non-finite axis or plotWidth <= 0 would loop forever
+                // a stalled or NaN step would loop forever - catches the
+                // first step too [r37]
                 if (
                     tickx > tickxMax ||
-                    tickx === tickxPrv ||
-                    !Number.isFinite(tickx) ||
+                    !(tickxList[tickxList.length - 1] < tickx) ||
+                    // REVIEWED r35, KEPT: cheap cap past isFinite
                     tickxList.length > 1000
                 ) {
                     break;
                 }
-                tickxPrv = tickx;
             }
             // sync tickxMax, tickxMin with axisMax, axisMin
             tickxMax = tickxList[tickxList.length - 1];
@@ -3924,7 +3517,7 @@ SELECT
                     );
                 });
                 plotLeft = Math.round(16 + plotLeft);
-                plotWidth = Math.round(canvasWidth - plotLeft - 32);
+                plotWidth = Math.max(1, canvasWidth - plotLeft - 32);
             }
             // save axisMax, axisMin
             if (isXaxis) {
@@ -3945,7 +3538,7 @@ SELECT
         xtransOffset = xtransWidth * 0.5 * xdataDxx;
         ytransWidth = plotHeight / (yaxisMax - yaxisMin);
         //
-        // calculate plotbarMargin, plotbarWidth, plotbarYaxis
+        // calculate plotbarMargin, plotbarYaxis
         plotbarMargin = Math.max(2, 0.24 * xtransWidth * xdataDxx);
         plotbarYaxis = yaxisTranslate(0);
         //
@@ -3983,6 +3576,7 @@ SELECT
             let xx;
             let yy;
             // init xx, yy for first-draw
+            // REVIEWED r34: folding into axistickCreate moves the tween start
             if (elemTick.isFirstDraw) {
                 xx = plotLeft + 0.5 * plotWidth;
                 yy = plotTop + 0.5 * plotHeight;
@@ -4014,14 +3608,12 @@ SELECT
             if (isXaxis) {
                 xx = plotLeft + xaxisTranslate(tickx);
                 yy = plotTop + plotHeight;
-            } else {
-                xx = plotLeft;
-                yy = plotTop + yaxisTranslate(tickx);
-            }
-            if (isXaxis) {
                 svgAnimate(elemTick, {
                     d: `M ${xx - 0.5} ${yy + 0.5} L ${xx - 0.5} ${yy + 5.5}`
                 });
+            } else {
+                xx = plotLeft;
+                yy = plotTop + yaxisTranslate(tickx);
             }
             if (elemTicklabel) {
                 svgAnimate(elemTicklabel, (
@@ -4060,7 +3652,8 @@ SELECT
                 pointListSeries
             } = series;
             let elemGraphD = "";
-            let pointXPrv;
+            // -Infinity - the first marker always shows [r46]
+            let pointXPrv = -Infinity;
             let xviewMax = xaxisMax;
             let xviewMin = xaxisMin;
             if (series.isHidden) {
@@ -4087,7 +3680,6 @@ SELECT
                     xval,
                     yval
                 } = pointObj;
-                let isOffscreen;
                 let pointX;
                 let pointY;
                 // pixelate xval, yval to pointX, pointY
@@ -4108,11 +3700,10 @@ SELECT
                 // offscreen = this point and its neighbor are past one edge;
                 // keep the neighbor just past each edge, the line needs it
                 // REVIEWED: a NULL edge neighbor gaps only the padding strip
-                isOffscreen = (
+                if (
                     (pointListSeries[ii + 1]?.xval ?? xval) < xviewMin ||
                     xviewMax < (pointListSeries[ii - 1]?.xval ?? xval)
-                );
-                if (isOffscreen) {
+                ) {
                     pointVisibleSet(pointObj, false);
                     return;
                 }
@@ -4148,19 +3739,17 @@ SELECT
                     ) +
                     ` ${pointX} ${pointY} `
                 );
-                // outside the displayed range (axis +- dxx/2) - line only, no
-                // marker: the plot clips it,
-                // and the widened tween range would unhide thousands of them
-                if (
-                    xval < xaxisMin - 0.5 * xdataDxx ||
-                    xaxisMax + 0.5 * xdataDxx < xval
-                ) {
+                // outside plot pixels 0..plotWidth, the hover table test [r38]
+                // - line only, no marker: the plot clips it, and the widened
+                // tween range would unhide thousands of them
+                // REVIEWED r39: a bar 0.5-0.74 dxx past the crop shows a
+                // sliver; a fix needs a branch
+                if (pointX < 0 || plotWidth < pointX) {
                     pointVisibleSet(pointObj, false);
                     return;
                 }
                 // if not isBarchart, then hide marker crowding previous one
                 if (!(
-                    pointXPrv === undefined ||
                     ii + 1 === pointListSeries.length ||
                     // x spacing only - y distance kept noisy series unthinned
                     8 <= pointX - pointXPrv
@@ -4197,21 +3786,19 @@ SELECT
                 elemGraphD = elemGraphD.trim();
                 graphAnimate(elemGraph, elemGraphD);
                 elemGraphtracker.setAttribute("d", elemGraphD);
+                series.xpixelToPointDict = xpixelToPointDictCreate(
+                    pointListSeries
+                );
             }
-            series.xpixelToPointDict = xpixelToPointDictCreate(
-                pointListSeries
-            );
         });
-        if (isBarchart) {
-            xpixelToPointDictHovered = xpixelToPointDictCreate(
-                pointListBarchart
-            );
-        }
+        // pointListBarchart is [] for a line chart, so no isBarchart test [r44]
+        xpixelToPointDictHovered = xpixelToPointDictCreate(pointListBarchart);
         // point lookup at the new zoom - the hovered series, else the last
         // visible one; unhover restores styles [r16, r17, r23]
         if (seriesHovered?.isHidden) {
             onSeriesUnhover();
         }
+        // REVIEWED r35, KEPT: folding into the draw loop moves unhover first
         seriesList.forEach(function (series) {
             if (
                 !isBarchart &&
@@ -4270,6 +3857,7 @@ SELECT
                 elemPoint,
                 pointY
             }) {
+                // REVIEWED r34: first show grows from mid-canvas, cosmetic
                 if (pointY !== undefined) {
                     svgAttrSet(elemPoint, {
                         height: 0,
@@ -4279,20 +3867,14 @@ SELECT
             });
         }
         series.isHidden = modeHide;
-        // REVIEWED r17: a touch legend show stays highlighted till hover
-        if (!modeHide) {
-            onSeriesHover(series);
-        }
         [
             series.elemSeries, series.elemGraphtracker
         ].forEach(function (elem) {
-            if (elem) {
-                elem.setAttribute("visibility", (
-                    modeHide
-                    ? "hidden"
-                    : "visible"
-                ));
-            }
+            elem?.setAttribute("visibility", (
+                modeHide
+                ? "hidden"
+                : "visible"
+            ));
         });
         elemLegend.children[series.seriesIi].dataset.hidden = Number(modeHide);
     }
@@ -4305,14 +3887,10 @@ SELECT
     // this function will create dict mapping <xpixel> to nearest point in
     // <pointList> along xaxis
         let dict = [];
-        let ii = 0;
-        let nn = pointList.length;
-        let pointObj;
         let pointObjPrv;
         let xpixel = 0;
         let xpixelEnd;
-        while (ii < nn) {
-            pointObj = pointList[ii];
+        for (const pointObj of pointList) {
             // on-plot points only - edge pixels mapped to an offscreen point
             // with no marker, and its tooltip could land off the svg
             if (
@@ -4334,9 +3912,9 @@ SELECT
                 }
                 pointObjPrv = pointObj;
             }
-            ii += 1;
         }
-        while (pointObjPrv && xpixel < plotWidth) {
+        // <= - onPointHover accepts mouseX === plotWidth [r37]
+        while (pointObjPrv && xpixel <= plotWidth) {
             dict[xpixel] = pointObjPrv;
             xpixel += 1;
         }
@@ -4345,8 +3923,8 @@ SELECT
     function xzoomFromDisplayed(dmin, dspan, pivot) {
     // this function will set xzoomMin, xzoomMax so uichartRedraw displays
     // the x-axis from <dmin> spanning <dspan> (plot-pixel 0 to plotWidth).
-    // It inverts uichartRedraw's x padding: 2% then 2.04%, then 1% then
-    // 1.0404% of that, then dxx/2 each side - so displayed span is
+    // It inverts uichartRedraw's x padding: 2% then 2.04%, then 1.0404%
+    // then 1.050804%, then dxx/2 each side - so displayed span is
     // 1.06131204 * window + dxx, and its left edge sits
     // 0.03090804 * window + dxx/2 below the window.
     // <pivot> is the plot fraction (pinch center, cursor) that must stay put
@@ -4470,10 +4048,8 @@ SELECT
                 onSeriesHover(evt, true);
             };
         }
-        pointListSeries = Array.from(ydata).map(function (yval, ii) {
+        pointListSeries = Array.from(ydata, function (yval, ii) {
             let elemPoint;
-            let pointObj;
-            let xval = xdata[ii];
             elemPoint = svgAttrSet((
                 isBarchart
                 ? "rect"
@@ -4486,22 +4062,18 @@ SELECT
             if (!isBarchart) {
                 elemPoint.fx_seriesShape = seriesShape;
             }
-            pointObj = {
+            return {
                 elemPoint,
                 series,
-                xval,
+                xval: xdata[ii],
                 yval
             };
-            if (isBarchart) {
-                pointListBarchart.push(pointObj);
-            }
-            return pointObj;
         });
         Object.assign(series, {
             elemGraph,
             elemGraphtracker,
             elemSeries,
-            isHidden: series.isDummy || series.isHidden,
+            isHidden: isDummy || series.isHidden,
             pointListSeries,
             seriesColor,
             seriesIi,
@@ -4512,7 +4084,9 @@ SELECT
         });
     });
     if (isBarchart) {
-        pointListBarchart.sort(function (aa, bb) {
+        pointListBarchart = seriesList.flatMap(function (series) {
+            return series.pointListSeries;
+        }).sort(function (aa, bb) {
             return aa.xval - bb.xval;
         });
     }
@@ -4532,7 +4106,7 @@ SELECT
             elemMousetrackerList.appendChild(elemGraphtracker);
         }
     });
-    elemLegend.innerHTML = uichart.seriesList.map(function (series, ii) {
+    elemLegend.innerHTML = seriesList.map(function (series, ii) {
         return (`
 <a
     class="uichartAction uichartLegendElem"
@@ -4602,7 +4176,7 @@ async function uitableAjax(baton, {
     ) + sqlIdQuote(colList[sortCol]);
     let viewRowBeg;
     let viewRowEnd;
-    if (baton.rowCount === 0) {
+    if (rowCount === 0) {
         // uitableLoading - hide
         uiFadeOut(elemLoading);
         return;
@@ -4636,19 +4210,19 @@ async function uitableAjax(baton, {
         ));
         elemInfo.textContent = (
             "showing " +
-            new Intl.NumberFormat().format(viewRowBeg + 1) +
+            (viewRowBeg + 1).toLocaleString() +
             " to " +
-            new Intl.NumberFormat().format(viewRowEnd) +
+            viewRowEnd.toLocaleString() +
             " of " +
-            new Intl.NumberFormat().format(rowCount) +
+            rowCount.toLocaleString() +
             " rows"
         );
         // skip expensive table-redraw, if scroll-point is within boundaries
         if (
             contentElem.dataset.init !== "0" &&
-            baton.rowOffset <= Math.max(0, viewRowBeg - 1 * UI_VIEW_SIZE) &&
+            baton.rowOffset <= Math.max(0, viewRowBeg - UI_VIEW_SIZE) &&
             (
-                Math.min(rowCount, viewRowEnd + 1 * UI_VIEW_SIZE) <=
+                Math.min(rowCount, viewRowEnd + UI_VIEW_SIZE) <=
                 baton.rowOffset + UI_PAGE_SIZE
             )
         ) {
@@ -4698,20 +4272,7 @@ SELECT
             uiErrorShow(err);
             return;
         }
-        rowList = (
-            rowList[0]
-            ? rowList[0].slice(1)
-            : []
-        ).map(function (row) {
-            return row.map(function (val) {
-                return (
-                    // bugfix - truncate large text to avoid freezing browser
-                    (typeof val === "string" && val.length > 65536)
-                    ? val.slice(0, 65536)
-                    : val
-                );
-            });
-        });
+        rowList = (rowList[0] ?? []).slice(1);
         // recurse - draw
         await uitableAjax(baton, {
             rowList,
@@ -4721,17 +4282,16 @@ SELECT
         return;
     // debounce
     case 1:
-        baton.modeAjax = 2;
-        return;
-    // debounce
     case 2:
+        baton.modeAjax = 2;
         return;
     }
     // uitableDraw - position the table in the virtual scroller
     // REVIEWED: past ~1M rows the capped scroller height drifts
-    elemTable.style.top = Math.max(0, Math.round(
-        elemScroller.scrollHeight * rowOffset / (baton.rowCount + 1)
-    )) + "px";
+    // rowOffset >= 0, so no floor [r40]
+    elemTable.style.top = Math.round(
+        elemScroller.scrollHeight * rowOffset / rowCount
+    ) + "px";
     // Insert the required TR nodes into the table for display
     rowList.forEach(function (row) {
         // an integer, or null - a user column named rowid selects NULL [r17]
@@ -4740,7 +4300,11 @@ SELECT
 <tr data-dbtype="row" data-hashtag="${hashtag}" data-rowid="${rowid}">
         `);
         row.forEach(function (val) {
-            html += "<td>" + stringHtmlSafe(val) + "</td>";
+            // truncate large text to avoid freezing browser
+            html += (
+                "<td>" + stringHtmlSafe(String(val ?? "").slice(0, 65536)) +
+                "</td>"
+            );
         });
         html += "</tr>";
     });
@@ -4760,15 +4324,15 @@ SELECT
 
 function uitableCreate(baton) {
 // this function will create a dom-datatable-view of sqlite queries and tables
-    let contentElem;
-    contentElem = domDivCreate(
+    let contentElem = document.createElement("div");
+    contentElem.innerHTML = (
         (`
 <div class="contentElem" data-init="0" id="${baton.hashtag}">
 <div class="contentElemTitle title">${stringHtmlSafe(baton.title)}</div>
 <div class="uitableLoading">loading</div>
 <div class="uichart" style="display: none;"></div>
 <div class="uitable">
-    <div class="uitableInfo">showing 0 to 0 of 0 entries</div>
+    <div class="uitableInfo">showing 0 to 0 of 0 rows</div>
     <div
         class="uitableScroller"
         style="height: ${(UI_VIEW_SIZE + 2) * UI_ROW_HEIGHT}px;"
@@ -4804,7 +4368,8 @@ function uitableCreate(baton) {
 </div>
 </div>
         `)
-    ).firstElementChild;
+    );
+    contentElem = contentElem.firstElementChild;
     // init event-handling - sorting
     contentElem.querySelector(
         "thead tr"
@@ -4812,9 +4377,10 @@ function uitableCreate(baton) {
     contentElem.querySelector(
         ".uitableScroller"
     ).onscroll = uitableAjax.bind(undefined, baton);
-    contentElem.addEventListener("uitableInit", function (evt) {
-        uitableAjax(baton, evt);
-    });
+    contentElem.addEventListener("uitableInit", uitableAjax.bind(
+        undefined,
+        baton
+    ));
     Object.assign(baton, {
         contentElem,
         elemInfo: contentElem.querySelector(".uitableInfo"),
@@ -4842,6 +4408,8 @@ function uitableInitWithinView({
     ).forEach(function (elem) {
         let rect = elem.getBoundingClientRect();
         if (0 <= rect.bottom && rect.top < window.innerHeight) {
+            // DO NOT swap: uitableAjax skips a page already shown unless
+            // init is still "0", so a fresh table drew nothing [r45]
             elem.dispatchEvent(new window.CustomEvent("uitableInit"));
             elem.dataset.init = "1";
         }
@@ -4853,38 +4421,25 @@ function uitableSort(baton, {
     target
 }) {
 // Function to run on user sort request
-    let colIi;
     let direction;
     let elem = target.closest("th");
     if (!elem) {
         return;
     }
-    direction = elem.dataset.sort;
     direction = (
-        direction === "asc"
+        elem.dataset.sort === "asc"
         ? "desc"
         : "asc"
     );
-    Array.from(currentTarget.children).forEach(function (elemTh, ii) {
-        if (elemTh !== elem) {
-            elemTh.dataset.sort = "";
-            return;
-        }
-        colIi = ii;
+    Array.from(currentTarget.children).forEach(function (elemTh) {
+        elemTh.dataset.sort = "";
     });
     elem.dataset.sort = direction;
-    baton.sortCol = colIi;
+    baton.sortCol = elem.cellIndex;
     baton.sortDir = direction;
     baton.elemScroller.scrollTop = 0;
     baton.rowOffset = 0;
     uitableAjax(baton, {});
-}
-
-function waitAsync(timeout) {
-// this function will wait <timeout> milliseconds
-    return new Promise(function (resolve) {
-        setTimeout(resolve, timeout);
-    });
 }
 
 // init
