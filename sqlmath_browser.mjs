@@ -1239,6 +1239,7 @@ async function onDbAction(evt) {
     case "dbtableImportCsv":
     case "dbtableImportJson":
     case "dbtableImportTsv":
+    case "dbtableImportXlsx":
         UI_FILE_OPEN.dataset.action = action;
         UI_FILE_OPEN.value = "";
         UI_FILE_OPEN.click();
@@ -1384,6 +1385,7 @@ RENAME TO
     case "dbtableImportCsv":
     case "dbtableImportJson":
     case "dbtableImportTsv":
+    case "dbtableImportXlsx":
         await dbTableImportAsync({
             db: DB_MAIN,
             mode: action.replace("dbtableImport", "").toLowerCase(),
@@ -1392,8 +1394,10 @@ RENAME TO
                 "\"__file{{ii}}\"",
                 new Set(DB_MAIN.dbtableList.keys())
             ).slice(1, -1),
-            textData: (
-                await evt.file.text()
+            textData: await (
+                action === "dbtableImportXlsx"
+                ? evt.file.arrayBuffer()
+                : evt.file.text()
             )
         });
         await uiRenderDb();

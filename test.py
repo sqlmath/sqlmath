@@ -299,6 +299,14 @@ class TestCaseSqlmath(unittest.TestCase):
             "unable to open",
         )
 
+    def test_db_table_import(self):
+        """Test db_table_import handling-behavior."""
+        # xlsx needs sheetjs, node and browser only [owner 2026-12-19]
+        assert_error_thrown(
+            lambda: db_table_import(mode="xlsx"),
+            "xlsx is node and browser only",
+        )
+
     def test_lgbm(self):
         """Test lgbm handling-behavior."""
         file_preb = "test_lgbm_preb.txt"

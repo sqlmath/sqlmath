@@ -22,6 +22,7 @@
 
 /*jslint beta, node*/
 import moduleChildProcess from "child_process";
+import moduleFs from "fs";
 import modulePath from "path";
 import moduleUtil from "util";
 import jslint from "./jslint.mjs";
@@ -3611,6 +3612,104 @@ jstestDescribe((
         assertJsonEqual(XLSX.utils.sheet_to_json(wb.Sheets.s1, {
             header: 1
         }), aoa);
+    });
+    jstestIt((
+        "test xlsxInitAsync, dbTableImportAsync xlsx handling-behavior"
+    ), async function () {
+        let XLSX = await xlsxInitAsync();
+        let buf;
+        let db = await dbOpenAsync({});
+        let filename = ".testDbTableImportXlsx.xlsx";
+        let wb = XLSX.utils.book_new();
+        // B1 blank header -> _; rows: date, datetime, blank row, time-only
+        // 12:00, midnight, 13:04:59.9999 (sheetjs rounds), 13:05:07 (it
+        // reads back 13:05:06.999, so ours rounds)
+        XLSX.utils.book_append_sheet(wb, {
+            "!ref": "A1:D8",
+            A1: {t: "s", v: "aa"},
+            A2: {
+                t: "d",
+                v: new Date(Date.UTC(2026, 11, 20)),
+                z: "yyyy-mm-dd"
+            },
+            A3: {
+                t: "d",
+                v: new Date(Date.UTC(2026, 11, 20, 13, 5, 7)),
+                z: "yyyy-mm-dd hh:mm:ss"
+            },
+            A5: {t: "n", v: 0.5, z: "hh:mm"},
+            A6: {t: "n", v: 0, z: "hh:mm:ss"},
+            A7: {
+                t: "n",
+                v: (13 * 3600 + 4 * 60 + 59.9999) / 86400,
+                z: "hh:mm:ss"
+            },
+            A8: {t: "n", v: (13 * 3600 + 5 * 60 + 7) / 86400, z: "hh:mm:ss"},
+            B2: {t: "n", v: 1.5},
+            C1: {t: "s", v: "cc"},
+            C2: {t: "b", v: true},
+            C3: {t: "s", v: "xx"},
+            D1: {t: "s", v: "dd"},
+            D2: {f: "B2*2", t: "n", v: 3}
+        }, "s1");
+        // only the first sheet imports
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+            ["zz"], [9]
+        ]), "s2");
+        buf = XLSX.write(wb, {
+            bookType: "xlsx",
+            compression: true,
+            type: "buffer"
+        });
+        await moduleFs.promises.writeFile(filename, buf);
+        await Promise.all([
+            dbTableImportAsync({
+                db,
+                filename,
+                mode: "xlsx",
+                tableName: "__xlsx1"
+            }),
+            dbTableImportAsync({
+                db,
+                headerMissing: true,
+                mode: "xlsx",
+                tableName: "__xlsx2",
+                textData: buf.buffer.slice(
+                    buf.byteOffset,
+                    buf.byteOffset + buf.length
+                )
+            })
+        ]);
+        assertJsonEqual(await dbExecAndReturnLastTable({
+            db,
+            sql: "SELECT * FROM __xlsx1;"
+        }), [
+            {"_": 1.5, aa: "2026-12-20", cc: 1, dd: 3},
+            {"_": null, aa: "2026-12-20 13:05:07", cc: "xx", dd: null},
+            {"_": null, aa: "12:00:00", cc: null, dd: null},
+            {"_": null, aa: "00:00:00", cc: null, dd: null},
+            {"_": null, aa: "13:05:00", cc: null, dd: null},
+            {"_": null, aa: "13:05:07", cc: null, dd: null}
+        ]);
+        assertJsonEqual(await dbExecAndReturnLastTable({
+            db,
+            sql: "SELECT * FROM __xlsx2 LIMIT 1;"
+        }), [
+            {"_1": "aa", "_2": null, "_3": "cc", "_4": "dd"}
+        ]);
+        // csv text, json text, empty bytes - each not a spreadsheet
+        await Promise.all([
+            "aa,bb\n1,2", "[1]", ""
+        ].map(async function (textData) {
+            await assertErrorThrownAsync(function () {
+                return dbTableImportAsync({
+                    db,
+                    mode: "xlsx",
+                    tableName: "__xlsx3",
+                    textData: new TextEncoder().encode(textData).buffer
+                });
+            }, "not a spreadsheet");
+        }));
     });
 });
 

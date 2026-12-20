@@ -364,6 +364,9 @@ def db_table_import( # noqa: PLR0917
     text_data=None,
 ):
     """This function will create table from imported csv/json <textData>."""
+    if mode == "xlsx":
+        msg = "xlsx is node and browser only"
+        raise NotImplementedError(msg)
     # None, not [] - a json "{}" still gets a rowid column, as in node
     rowid_list = None
     if filename:
