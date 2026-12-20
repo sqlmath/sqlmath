@@ -13,11 +13,10 @@ import {
     sqlmathWebworkerInit,
     waitAsync
 } from "./sqlmath.mjs";
+import {codemirrorInit} from "./asset_sqlmath_external_rollup.mjs";
 let CRISPX = -0.5;
 let CRISPY = 0.5;
-let {
-    CodeMirror
-} = window;
+let CodeMirror = codemirrorInit();
 let DBTABLE_DICT = new Map();
 let DB_ATTACH_II = 0;
 let DB_CHART;
@@ -1225,6 +1224,7 @@ async function onDbAction(evt) {
     let columntypeList;
     let crud;
     let data;
+    let mode;
     let target;
     target = evt.target.closest("[data-action]") || evt.target;
     action = evt.action || target.dataset.action;
@@ -1469,7 +1469,13 @@ DELETE FROM ${baton.dbtableFullname}
         });
         await uiRenderDb();
         return;
+    // one fetch for csv, json, tsv, xlsx [owner 2026-12-20]
+    // REVIEWED r24: sql shares the fetch too - left
     case "dbtableSaveCsv":
+    case "dbtableSaveJson":
+    case "dbtableSaveTsv":
+    case "dbtableSaveXlsx":
+        mode = action.replace("dbtableSave", "").toLowerCase();
         data = await dbExecAsync({
             db: DB_MAIN,
             responseType: "list",
@@ -1479,22 +1485,12 @@ DELETE FROM ${baton.dbtableFullname}
         // header from the query - a re-created table changed columns [r22]
         data = csvFromListofList({
             colList: data.shift() || baton.colList,
+            mode,
             rowList: data
         });
         fileSave({
             buf: data,
-            filename: `sqlite_table_${baton.dbtableName}.csv`
-        });
-        return;
-    // REVIEWED r24: csv and sql share a fetch - left
-    case "dbtableSaveJson":
-        data = await dbExecAsync({
-            db: DB_MAIN,
-            sql: `SELECT ${baton.sqlRowid}, * FROM ${baton.dbtableFullname};`
-        });
-        fileSave({
-            buf: JSON.stringify(data[0] || []),
-            filename: `sqlite_table_${baton.dbtableName}.json`
+            filename: `sqlite_table_${baton.dbtableName}.${mode}`
         });
         return;
     case "dbtableSaveSql":

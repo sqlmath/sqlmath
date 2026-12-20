@@ -15,7 +15,7 @@ include asset_image_github_brands.svg
 include asset_image_logo_256.html
 include asset_image_logo_256.png
 include asset_image_logo_256.svg
-include asset_sqlmath_external_rollup.js
+include asset_sqlmath_external_rollup.mjs
 include cpplint.py
 include csslint.js
 include indent.exe

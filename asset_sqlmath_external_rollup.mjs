@@ -4,6 +4,7 @@ shRollupFetch
 {
     "fetchList": [
         {
+            "header": "export function codemirrorInit() {\n",
             "url": "https://github.com/codemirror/codemirror5/blob/5.65.10/codemirror.js",
             "url2": "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.10/codemirror.js"
         },
@@ -17,11 +18,12 @@ shRollupFetch
             "url": "https://github.com/codemirror/codemirror5/blob/5.65.10/addon/selection/active-line.js"
         },
         {
+            "footer": "\nreturn globalThis.CodeMirror;\n}",
             "url": "https://github.com/codemirror/codemirror5/blob/5.65.10/mode/sql/sql.js"
         },
         {
-            "footer": "\n}());",
-            "header": "(function () {\n\"use strict\";\n",
+            "footer": "\n}());\nexport {XLSX};",
+            "header": "const XLSX = (function () {\n\"use strict\";\n",
             "replaceList": [
                 {
                     "aa": "InflRaw.bytesRead",
@@ -40,7 +42,7 @@ shRollupFetch
                 },
                 {
                     "aa": "^export default \\{",
-                    "bb": "globalThis.XLSX = {\n\tversion: XLSX.version,",
+                    "bb": "return {\n\tversion: XLSX.version,",
                     "flags": "m"
                 }
             ],
@@ -75,6 +77,7 @@ committed 2022-11-20T15:35:33Z
 /*
 file https://github.com/codemirror/codemirror5/blob/5.65.10/codemirror.js
 */
+export function codemirrorInit() {
 // CodeMirror, copyright (c) by Marijn Haverbeke and others
 // Distributed under an MIT license: https://codemirror.net/5/LICENSE
 
@@ -10752,6 +10755,8 @@ CodeMirror.defineMode("sql", function(config, parserConfig) {
   dateSQL:
     Used for date/time SQL standard syntax, because not all DBMS's support same temporal types.
 */
+return globalThis.CodeMirror;
+}
 
 
 /*
@@ -10763,7 +10768,7 @@ committed 1970-01-01T00:00:00Z
 /*
 file https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs
 */
-(function () {
+const XLSX = (function () {
 "use strict";
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
 /* vim: set ts=2: */
@@ -38949,7 +38954,7 @@ var __stream = {
 	to_xlml: write_xlml_stream,
 	set_readable: set_readable
 };
-globalThis.XLSX = {
+return {
 	version: XLSX.version,
 	parse_xlscfb,
 	parse_zip,
@@ -38970,6 +38975,7 @@ globalThis.XLSX = {
 	CFB
 }
 }());
+export {XLSX};
 
 
 /*

@@ -30,6 +30,10 @@ sh jslint_ci.sh shSqlmathUpdate
 /*jslint beta, bitwise, name, node*/
 /*global FinalizationRegistry*/
 "use strict";
+// REVIEWED 2026-12-20 [owner]: LEAVE AS IS - the top-level import adds ~21 ms
+// to each nodejs import (8 -> 29 ms), the npm package +1.48 MB incl. unused
+// codemirror, and shRollupFetch pins no upstream hash.
+import {XLSX} from "./asset_sqlmath_external_rollup.mjs";
 
 
 const JSBATON_ARGC = 8; //jslint-ignore-line
@@ -343,9 +347,51 @@ async function ciBuildExt1NodejsConfigure({
 
 function csvFromListofList({
     colList,
+    mode,
     rowList
 }) {
-// This function will convert json <rowList> to csv with given <colList>.
+// This function will convert json <rowList> with given <colList> to text
+// in <mode> csv (default; an unknown mode too), json, tsv - or xlsx bytes.
+// Owner rulings 2026-12-20: sync; no sql mode; tsv starts with a BOM, as
+// Excel reads utf-8 only then, csv stays byte-identical without one; xlsx
+// sheet "Sheet1". LEAVE AS IS: csv and tsv formula-injection (xlsx cells are
+// type s); xlsx throws on a cell over 32767 chars, writes past Excel's
+// 1048576 rows.
+// REVIEWED 2026-12-20 squash, LEAVE AS IS: a round trip drops a NULL row of a
+// 1-column tsv and an all-NULL xlsx row, and trailing NULL cells shorten an
+// xlsx row. The importers skip blank lines and blank rows, by ruling.
+    switch (mode) {
+    // objects - byte-identical to the browser's old dbtableSaveJson
+    case "json":
+        return JSON.stringify(rowList.map(function (row) {
+            return Object.fromEntries(colList.map(function (key, ii) {
+                return [key, row[ii]];
+            }));
+        }));
+    // NULL -> empty cell; a tab or line break in a cell becomes " "
+    case "tsv":
+        return "\ufeff" + [colList, ...rowList].map(function (row) {
+            return row.map(function (val) {
+                return String(val ?? "").replace((/[\t\n\r]/g), " ");
+            }).join("\t");
+        }).join("\r\n") + "\r\n";
+    // Uint8Array - fs.writeFile and Blob take it; dense halves time and heap;
+    // always compress [owner 2026-12-20] - 300k rows 50.5 -> 17.1 MB, and
+    // faster, 5.0 -> 2.1 s (sheetjs default stores uncompressed)
+    case "xlsx":
+        // book_new(sheet) names it "Sheet1" [squash review 2026-12-20]
+        return new Uint8Array(XLSX.write(XLSX.utils.book_new(
+            XLSX.utils.aoa_to_sheet([
+                colList, ...rowList
+            ], {
+                dense: true
+            })
+        ), {
+            bookType: "xlsx",
+            compression: true,
+            type: "array"
+        }));
+    }
 // r2 2026-12-18: per-cell quoting; the json-text replace chain leaked
 // escapes such as tab as literal "\t".
 // NULL -> empty cell, "" -> quoted, as sqlite3 -csv and postgres COPY
@@ -364,9 +410,27 @@ function csvFromListofList({
 }
 
 function csvToListofList({
-    csv
+    csv,
+    headerMissing,
+    mode
 }) {
-// This function will convert <csv>-text to json list-of-list.
+// This function will convert <csv> - text, or xlsx bytes - in <mode> csv
+// (default), json, tsv or xlsx to json list-of-list, header row first; a
+// json dict gets a rowid column. Moved from dbTableImportAsync 2026-12-20
+// [owner]. A leading BOM is dropped (csv, tsv).
+// xlsx: <csv> is bytes (Buffer, ArrayBuffer); also reads xls, xlsb, ods.
+// Owner rulings 2026-12-19/20, as pandas does unless noted: first sheet by
+// position, its own range; stored values, formulas their cached value, merged
+// cells top-left only; blanks NULL (csv gives ""); blank rows skipped; dates
+// ISO text, a time-only cell its time; booleans 1, 0.
+// REVIEWED 2026-12-20, LEAVE AS IS: no sheet arg (pandas has sheet_name);
+// cells wider than the header drop, as csv (pandas adds Unnamed); a 1904-system
+// time-only cell keeps 1904-01-01; a formula with no cached value is NULL; no
+// dense mode; the browser parses on the main thread; a first chart sheet gives
+// an empty table. REVIEWED 2026-12-20 squash: a date-formatted number past
+// year 9999 garbles or throws; [h]:mm elapsed over 24 h reads as a 1900 date;
+// serial 60, Excel's 1900-02-29, is sheetjs's per format; 23:59:59.9 rounds
+// to 1900-01-01.
 //
 // https://tools.ietf.org/html/rfc4180#section-2
 // Definition of the CSV Format
@@ -421,59 +485,167 @@ function csvToListofList({
 //     appearing inside a field must be escaped by preceding it with
 //     another double quote.  For example:
 //     "aaa","b""bb","ccc"
+    let colList;
     let match;
     let quote;
     let rgx;
     let row;
     let rowList;
+    let rowidList;
     let val;
-    // normalize "\r\n" to "\n"
-    csv = csv.trimEnd().replace((
-        /\r\n?/gu
-    ), "\n") + "\n";
-    // s flag - without it . stops at U+2028, and exec skips the text
-    // before it [r4 2026-12-18]
-    rgx = (
-        /(.*?)("|,|\n)/gsu
-    );
-    rowList = [];
-    // reset row
-    row = [];
-    val = "";
-    while (true) {
-        match = rgx.exec(csv);
-        // csv ends in "\n", so no match leaves row empty unless a quote is open
-        // r1 2026-12-18: was a TypeError on match[1], or a silent [].
-        if (!match) {
-            assertOrThrow(!quote, "csvToListofList - unterminated quote");
-            break;
-        }
-        // build val; rfc numbers refer to the header above
-        val += match[1];
-        if (match[2] === "\"") {
-            // rfc 5 and 7 - a quote right after a closing quote is literal
-            // r2 2026-12-18: was a "" token, dropped outside a quote, so
-            // a cell starting with a quote lost it
-            val += (
-                (quote === false && !match[1])
-                ? "\""
-                : ""
-            );
-            quote = !quote;
-        } else if (quote) {
-            // rfc 6
-            val += match[2];
-        } else {
-            // rfc 4 - delimit val at "," or "\n", the only others matched
-            row.push(val);
-            val = "";
-            quote = undefined;
-            if (match[2] === "\n") {
-                // rfc 1 - append row
-                rowList.push(row);
-                row = [];
+    switch (mode) {
+    case "json":
+        rowList = JSON.parse(csv);
+        break;
+    case "tsv":
+        rowList = [];
+        // [^\n\r] - . also splits at U+2028, unlike python [r4 2026-12-18]
+        // no trimEnd - it cut the last row's empty cells [r7 2026-12-18]
+        csv.replace((/^\ufeff/), "").replace((/[^\n\r]+/g), function (line) {
+            rowList.push(line.split("\t"));
+        });
+        break;
+    case "xlsx":
+        csv = new Uint8Array(csv);
+        // zip (xlsx, xlsb, ods) or cfb (xls) magic - else csv or json text
+        // imports silently as a one-cell sheet [review 2026-12-20]
+        assertOrThrow((
+            /^(?:80,75,3,4|208,207,17,224)$/
+        ).test(csv.slice(0, 4).join()), (
+            "csvToListofList - xlsx - not a spreadsheet"
+        ));
+        csv = XLSX.read(csv, {
+            UTC: true,
+            cellDates: true
+        });
+        rowList = XLSX.utils.sheet_to_json(
+            csv.Sheets[csv.SheetNames[0]],
+            {
+                UTC: true,
+                blankrows: false,
+                header: 1
+            }
+        ).map(function (row) {
+            // row.map keeps holes, so a blank cell stays NULL
+            return row.map(function (val) {
+                return (
+                    // a #NULL! cell is null [review 2026-12-20]
+                    Object.prototype.toString.call(val) === "[object Date]"
+                    // round - 13:05:07 reads back 13:05:06.999 [2026-12-20]
+                    ? new Date(
+                        Math.round(val / 1000) * 1000
+                    ).toISOString().slice(0, 19).replace("T", " ").replace((
+                        // time-only is 1899-12-31 in every format; -30, a
+                        // negative serial, stays a date in xlsx and ods, and
+                        // xls and xlsb give a number [review 2026-12-20]
+                        /^1899-12-31 /
+                    ), "").replace((
+                        / 00:00:00$/
+                    ), "")
+                    : val
+                );
+            });
+        });
+        break;
+    default:
+        // normalize "\r\n" to "\n"
+        csv = csv.replace((/^\ufeff/), "").trimEnd().replace((
+            /\r\n?/gu
+        ), "\n") + "\n";
+        // s flag - without it . stops at U+2028, and exec skips the text
+        // before it [r4 2026-12-18]
+        rgx = (
+            /(.*?)("|,|\n)/gsu
+        );
+        rowList = [];
+        // reset row
+        row = [];
+        val = "";
+        while (true) {
+            match = rgx.exec(csv);
+            // csv ends in "\n", so no match leaves row empty unless a quote
+            // is open. r1 2026-12-18: was a TypeError on match[1], or a
+            // silent [].
+            if (!match) {
+                assertOrThrow(!quote, "csvToListofList - unterminated quote");
+                break;
+            }
+            // build val; rfc numbers refer to the header above
+            val += match[1];
+            if (match[2] === "\"") {
+                // rfc 5 and 7 - a quote right after a closing quote is literal
+                // r2 2026-12-18: was a "" token, dropped outside a quote, so
+                // a cell starting with a quote lost it
+                val += (
+                    (quote === false && !match[1])
+                    ? "\""
+                    : ""
+                );
+                quote = !quote;
+            } else if (quote) {
+                // rfc 6
+                val += match[2];
+            } else {
+                // rfc 4 - delimit val at "," or "\n", the only others matched
+                row.push(val);
+                val = "";
+                quote = undefined;
+                if (match[2] === "\n") {
+                    // rfc 1 - append row
+                    rowList.push(row);
+                    row = [];
+                }
             }
         }
+    }
+    if (!(typeof rowList === "object" && rowList)) {
+        rowList = [];
+    }
+    // normalize rowList to list
+    if (!Array.isArray(rowList)) {
+        rowidList = [];
+        rowList = Object.entries(rowList).map(function ([
+            key, val
+        ]) {
+            rowidList.push(key);
+            return val;
+        });
+    }
+    // headerMissing
+    if (headerMissing && rowList.length > 0 && Array.isArray(rowList[0])) {
+        rowList.unshift(Array.from(rowList[0]).map(function (ignore, ii) {
+            return String(ii + 1);
+        }));
+    }
+    // normalize rowList[ii] to list
+    if (rowList.length === 0) {
+        rowList.push([
+            "undefined"
+        ]);
+    }
+    if (!Array.isArray(rowList[0])) {
+        colList = Array.from(
+            new Set(
+                rowList.map(function (obj) {
+                    return Object.keys(obj);
+                }).flat()
+            )
+        );
+        rowList = rowList.map(function (obj) {
+            return colList.map(function (key) {
+                return obj[key];
+            });
+        });
+        rowList.unshift(colList);
+    }
+    // preserve rowid
+    if (rowidList) {
+        // align from the end - a dict of arrays shifted its header row off
+        // the front, which offset every rowid by one [r6 2026-12-18]
+        rowidList = ["rowid", ...rowidList.slice(1 - rowList.length)];
+        rowList.forEach(function (row, ii) {
+            row.unshift(rowidList[ii]);
+        });
     }
     return rowList;
 }
@@ -986,20 +1158,10 @@ async function dbTableImportAsync({
     tableName,
     textData
 }) {
-// This function will create table from imported csv/json/tsv/xlsx <textData>.
-// xlsx: <textData> is bytes (Buffer, ArrayBuffer); also reads xls, xlsb, ods.
-// Owner rulings 2026-12-19/20, as pandas does unless noted: first sheet by
-// position, its own range; stored values, formulas their cached value, merged
-// cells top-left only; blanks NULL (csv gives ""); blank rows skipped; dates
-// ISO text, a time-only cell its time; booleans 1, 0.
-// REVIEWED 2026-12-20, LEAVE AS IS: no sheet arg (pandas has sheet_name);
-// cells wider than the header drop, as csv (pandas adds Unnamed); a 1904-system
-// time-only cell keeps 1904-01-01; a formula with no cached value is NULL; no
-// dense mode; the browser parses on the main thread; a first chart sheet gives
-// an empty table.
+// This function will create table from imported csv/json/tsv/xlsx <textData>,
+// parsed by csvToListofList.
     let colList;
     let rowList;
-    let rowidList;
     let tmp;
     if (filename) {
         textData = await moduleFs.promises.readFile(filename, (
@@ -1008,115 +1170,12 @@ async function dbTableImportAsync({
             : "utf8"
         ));
     }
-    switch (mode) {
-    case "csv":
-        rowList = csvToListofList({
-            csv: textData
-        });
-        break;
-    case "tsv":
-        rowList = [];
-        // [^\n\r] - . also splits at U+2028, unlike python [r4 2026-12-18]
-        // no trimEnd - it cut the last row's empty cells [r7 2026-12-18]
-        textData.replace((/[^\n\r]+/g), function (line) {
-            rowList.push(line.split("\t"));
-        });
-        break;
-    case "xlsx":
-        textData = new Uint8Array(textData);
-        // zip (xlsx, xlsb, ods) or cfb (xls) magic - else csv or json text
-        // imports silently as a one-cell sheet [review 2026-12-20]
-        assertOrThrow((
-            /^(?:80,75,3,4|208,207,17,224)$/
-        ).test(textData.slice(0, 4).join()), (
-            "dbTableImportAsync - xlsx - not a spreadsheet"
-        ));
-        tmp = await xlsxInitAsync();
-        textData = tmp.read(textData, {
-            UTC: true,
-            cellDates: true
-        });
-        rowList = tmp.utils.sheet_to_json(
-            textData.Sheets[textData.SheetNames[0]],
-            {
-                UTC: true,
-                blankrows: false,
-                header: 1
-            }
-        ).map(function (row) {
-            // row.map keeps holes, so a blank cell stays NULL
-            return row.map(function (val) {
-                return (
-                    val.constructor === Date
-                    // round - 13:05:07 reads back 13:05:06.999 [2026-12-20]
-                    ? new Date(
-                        Math.round(val / 1000) * 1000
-                    ).toISOString().slice(0, 19).replace("T", " ").replace((
-                        /^1899-12-3[01] /
-                    ), "").replace((
-                        / 00:00:00$/
-                    ), "")
-                    : val
-                );
-            });
-        });
-        break;
-    // case "json":
-    default:
-        rowList = JSON.parse(textData);
-    }
-    if (!(typeof rowList === "object" && rowList)) {
-        rowList = [];
-    }
-    // normalize rowList to list
-    if (!Array.isArray(rowList)) {
-        rowidList = [];
-        rowList = Object.entries(rowList).map(function ([
-            key, val
-        ]) {
-            rowidList.push(key);
-            return val;
-        });
-    }
-    // headerMissing
-    if (headerMissing && rowList.length > 0 && Array.isArray(rowList[0])) {
-        rowList.unshift(Array.from(rowList[0]).map(function (ignore, ii) {
-            return String(ii + 1);
-        }));
-    }
-    // normalize rowList[ii] to list
-    if (rowList.length === 0) {
-        rowList.push([
-            "undefined"
-        ]);
-    }
-    if (!Array.isArray(rowList[0])) {
-        colList = Array.from(
-            new Set(
-                rowList.map(function (obj) {
-                    return Object.keys(obj);
-                }).flat()
-            )
-        );
-        rowList = rowList.map(function (obj) {
-            return colList.map(function (key) {
-                return obj[key];
-            });
-        });
-        rowList.unshift(colList);
-    }
-    // init colList
+    rowList = csvToListofList({
+        csv: textData,
+        headerMissing,
+        mode
+    });
     colList = rowList.shift();
-    // preserve rowid
-    if (rowidList) {
-        // align from the end - a dict of arrays shifted its header row off
-        // the front, which offset every rowid by one [r6 2026-12-18]
-        rowidList = rowidList.slice(-rowList.length);
-        colList.unshift("rowid");
-        rowList.forEach(function (row, ii) {
-            row.unshift(rowidList[ii]);
-        });
-    }
     // normalize colList
     tmp = new Set();
     // Array.from visits holes - an xlsx blank header cell - as "", named _
@@ -1651,27 +1710,6 @@ function waitAsync(timeout) {
     });
 }
 
-async function xlsxInitAsync() {
-
-// This function will return sheetjs XLSX. The browser gets it from the
-// <script> asset_sqlmath_external_rollup.js; nodejs evaluates that file from
-// its sheetjs segment, the last one, as codemirror before it needs a dom.
-// A missing marker evaluates "/*undefined", a SyntaxError, never undefined.
-// REVIEWED 2026-12-20: a web worker has neither XLSX nor fs; kept, no caller.
-
-    let data;
-    if (!globalThis.XLSX) {
-        data = await moduleFs.promises.readFile(import.meta.filename.replace(
-            (/\bsqlmath\.mjs$/),
-            "asset_sqlmath_external_rollup.js"
-        ), "utf8");
-        (await import("vm")).runInThisContext("/*" + data.split(
-            "/*\nfile https://cdn.sheetjs.com/"
-        )[1]);
-    }
-    return globalThis.XLSX;
-}
-
 // REVIEWED 2026-12-18 r1: init runs once; the 3-state moduleFsInit, its
 // resolve list and the repeat-call guards existed only for coverage-hack calls.
 // OVERTURNED in part [owner 2026-12-18]: `|| cModule` and one repeat call
@@ -1752,6 +1790,5 @@ export {
     sqlmathWebworkerInit,
     uvthreadpoolsizeGet,
     version,
-    waitAsync,
-    xlsxInitAsync
+    waitAsync
 };

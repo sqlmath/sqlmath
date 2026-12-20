@@ -58,9 +58,9 @@ import {
     sqlmathWebworkerInit,
     uvthreadpoolsizeGet,
     version,
-    waitAsync,
-    xlsxInitAsync
+    waitAsync
 } from "./sqlmath.mjs";
+import {XLSX} from "./asset_sqlmath_external_rollup.mjs";
 let {
     jstestDescribe,
     jstestIt
@@ -232,6 +232,33 @@ jstestDescribe((
         await assertErrorThrownAsync(function () {
             return csvToListofList({csv: "a,\"b"});
         }, "unterminated quote");
+    });
+    jstestIt((
+        "test csvXxx mode json, tsv, xlsx round-trip"
+    ), function () {
+        let colList = ["aa", "bb"];
+        let rowList = [[1.5, "x\ty"], [null, "z"]];
+        let xlsx = csvFromListofList({colList, mode: "xlsx", rowList});
+        // json and xlsx keep types and NULL; tsv is text, its BOM dropped
+        [
+            ["json", [colList, ...rowList]],
+            ["tsv", [colList, ["1.5", "x y"], ["", "z"]]],
+            ["xlsx", [colList, ...rowList]]
+        ].forEach(function ([
+            mode, valExpect
+        ]) {
+            assertJsonEqual(csvToListofList({
+                csv: csvFromListofList({colList, mode, rowList}),
+                mode
+            }), valExpect, mode);
+        });
+        // a csv BOM is dropped too
+        assertJsonEqual(csvToListofList({
+            csv: "\ufeffaa\r\n1\r\n"
+        }), [["aa"], ["1"]]);
+        // xlsx always compressed (zip method 8 is deflate), sheet "Sheet1"
+        // [owner 2026-12-20]
+        assertJsonEqual([xlsx[8], XLSX.read(xlsx).SheetNames], [8, ["Sheet1"]]);
     });
 });
 
@@ -3594,16 +3621,17 @@ jstestDescribe((
 });
 
 jstestDescribe((
-    "test_xlsxInitAsync"
-), function test_xlsxInitAsync() {
+    "test_xlsx"
+), function test_xlsx() {
     jstestIt((
-        "test xlsxInitAsync handling-behavior"
-    ), async function () {
-        let XLSX = await xlsxInitAsync();
+        "test xlsx import handling-behavior"
+    ), function () {
         let aoa = [["aa", "bb"], [1, "xx"], [2.5, "yy"]];
         let wb = XLSX.utils.book_new();
-        // second call returns the loaded global
-        assertOrThrow(XLSX === await xlsxInitAsync(), XLSX);
+        // a named export, never a collision-prone global
+        assertJsonEqual([XLSX.version, typeof globalThis.XLSX], [
+            "0.20.3", "undefined"
+        ]);
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "s1");
         wb = XLSX.read(XLSX.write(wb, {
             bookType: "xlsx",
@@ -3614,9 +3642,8 @@ jstestDescribe((
         }), aoa);
     });
     jstestIt((
-        "test xlsxInitAsync, dbTableImportAsync xlsx handling-behavior"
+        "test xlsx, dbTableImportAsync xlsx handling-behavior"
     ), async function () {
-        let XLSX = await xlsxInitAsync();
         let buf;
         let db = await dbOpenAsync({});
         let filename = ".testDbTableImportXlsx.xlsx";
@@ -3625,7 +3652,7 @@ jstestDescribe((
         // 12:00, midnight, 13:04:59.9999 (sheetjs rounds), 13:05:07 (it
         // reads back 13:05:06.999, so ours rounds)
         XLSX.utils.book_append_sheet(wb, {
-            "!ref": "A1:D8",
+            "!ref": "A1:D9",
             A1: {t: "s", v: "aa"},
             A2: {
                 t: "d",
@@ -3645,12 +3672,15 @@ jstestDescribe((
                 z: "hh:mm:ss"
             },
             A8: {t: "n", v: (13 * 3600 + 5 * 60 + 7) / 86400, z: "hh:mm:ss"},
+            // negative serial, and #NULL! - a null cell value
+            A9: {t: "n", v: -0.5, z: "hh:mm"},
             B2: {t: "n", v: 1.5},
             C1: {t: "s", v: "cc"},
             C2: {t: "b", v: true},
             C3: {t: "s", v: "xx"},
             D1: {t: "s", v: "dd"},
-            D2: {f: "B2*2", t: "n", v: 3}
+            D2: {f: "B2*2", t: "n", v: 3},
+            D9: {t: "e", v: 0}
         }, "s1");
         // only the first sheet imports
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
@@ -3689,7 +3719,8 @@ jstestDescribe((
             {"_": null, aa: "12:00:00", cc: null, dd: null},
             {"_": null, aa: "00:00:00", cc: null, dd: null},
             {"_": null, aa: "13:05:00", cc: null, dd: null},
-            {"_": null, aa: "13:05:07", cc: null, dd: null}
+            {"_": null, aa: "13:05:07", cc: null, dd: null},
+            {"_": null, aa: "1899-12-30 12:00:00", cc: null, dd: null}
         ]);
         assertJsonEqual(await dbExecAndReturnLastTable({
             db,
