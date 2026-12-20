@@ -652,7 +652,7 @@ function csvToListofList({
 
 async function dbCallAsync(baton, argList, mode, db) {
 
-// This function will call c-function dbXxx() with given <funcname>
+// This function will call the c-function dbXxx() named in <baton>
 // and return [<baton>, ...argList].
 
     let errStack;
@@ -663,7 +663,7 @@ async function dbCallAsync(baton, argList, mode, db) {
     let result;
     let sql;
     let timeElapsed;
-    // If argList contains <db>, then mark it as busy.
+    // modeDbExec, modeDbFile - argList[0] is <db>; mark it busy.
     if (mode === "modeDbExec" || mode === "modeDbFile") {
         // init db
         db = argList[0];
@@ -1099,12 +1099,6 @@ async function dbOpenAsync({
 
 // This function will open and return sqlite-database-connection <db>.
 
-// int sqlite3_open_v2(
-//   const char *filename,   /* Database filename (UTF-8) */
-//   sqlite3 **ppDb,         /* OUT: SQLite db handle */
-//   int flags,              /* Flags */
-//   const char *zVfs        /* Name of VFS module to use */
-// );
     // r2 2026-12-18: one handle; threadCount and its round-robin pool had
     // no caller. ptrBox is shared with the finalizer, which must not hold db.
     let db = {busy: 0, filename};
@@ -1159,7 +1153,7 @@ async function dbTableImportAsync({
     textData
 }) {
 // This function will create table from imported csv/json/tsv/xlsx <textData>,
-// parsed by csvToListofList.
+// parsed by csvToListofList; mode omitted = csv, was json [2026-12-20].
     let colList;
     let rowList;
     let tmp;
@@ -1349,7 +1343,6 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         vsize = 0;
         break;
     //  3. 0.function
-    // case "0.function":
     //  5. 0.object
     case "0.object":
     //  7. 0.symbol
@@ -1361,7 +1354,6 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
     // 15. 1.symbol
     case "1.symbol":
     // 16. 1.undefined
-    // case "1.undefined":
         vtype = SQLITE_DATATYPE_NULL;
         vsize = 0;
         break;
@@ -1391,7 +1383,6 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         vtype = SQLITE_DATATYPE_TEXT;
         vsize = 4 + val.byteLength;
         break;
-    // 13. 1.object
     default:
         // 18. 1.externalbuffer
         if (isExternalBuffer(val)) {
@@ -1488,7 +1479,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         cModule._jsbatonSetArraybuffer(baton.buffer, bufi[0], val);
         // increment bufi
         bufi[0] += 1;
-        // add buffer to reference_list to prevent gc during db_call.
+        // add buffer to referenceList to prevent gc during dbCallAsync.
         referenceList.push(val);
         break;
     case SQLITE_DATATYPE_FLOAT:

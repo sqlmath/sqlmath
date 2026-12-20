@@ -290,7 +290,6 @@ async function demoTradebot() {
 // this function will run demo-tradebot
     let tmp;
     let tradebotState;
-    // one chart ddl for every demo chart below
     // any failure up to tradebot_state returns falsy - init falls back to
     // demoDefault; REVIEWED: a truncated file shows "malformed", rare
     try {
@@ -1665,7 +1664,6 @@ SELECT
         // 2. save query-result
         await Promise.all(dbqueryList.map(async function (rowList, ii) {
             let colList = rowList.shift().map(function (col, ii) {
-                // bugfix - escape special-character in col
                 return `value->>${ii} AS ${sqlIdQuote(col)}`;
             }).join(",");
             await dbExecAsync({
@@ -3014,7 +3012,6 @@ SELECT
             return;
         }
         xzoomFromDisplayed(dmin, dspan, pivot);
-        // uichartRedraw - uichartZoom
         uichartRedraw();
     }
     function onCanvasZoom(evt) {
@@ -3070,7 +3067,6 @@ SELECT
             xscale * dspan,
             xmid
         );
-        // uichartRedraw - uichartZoom
         uichartRedraw();
     }
     function onPointHover(evt) {
@@ -3169,7 +3165,6 @@ SELECT
     // this function will handle <evt> when mouse un-hover from point
         onSeriesUnhover();
         pointHovered = undefined;
-        // hide elemcrosshairList, elemTooltip
         elemCrosshairList.children[0].setAttribute("visibility", "hidden");
         elemCrosshairList.children[1].setAttribute("visibility", "hidden");
         elemTooltip.setAttribute("visibility", "hidden");
@@ -4182,7 +4177,6 @@ async function uitableAjax(baton, {
         return;
     }
     switch (type) {
-    // uitableScroll
     case "scroll":
     case "uitableInit":
         if (type === "uitableInit" && isDbchart) {

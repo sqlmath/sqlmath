@@ -1,10 +1,6 @@
 # Changelog
 
 # Todo
-- sqlmath - Update function dbTableImportAsync() with excel/xlsx support.
-- sqlmath - Add file asset_sheetjs_rollup.mjs.
-- sqlmath - Streamline and optimize sql-function WIN_SINEFIT2().
-- sqlite - Add similar error-handling from builtin-sql-function PERCENTILE() into custom-sql-function QUANTILE().
 - none
 
 # v2026.12.30

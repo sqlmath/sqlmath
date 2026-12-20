@@ -580,7 +580,6 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
 | Feature | Node.js | Python |
 |---------|---------|--------|
 | Async vs sync api | **async only:** `result = await dbExecAsync({...})` | **sync only:** `result = db_exec(...)` |
-| Connection pooling | ✅ `db = await dbOpenAsync({threadCount: 4, ...})` | ❌ `db = db_open(...)` |
 | Type hints | N/A | ❌ Not yet |
 | Context manager | N/A | ❌ `with db_open()` not supported |
 

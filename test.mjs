@@ -441,6 +441,54 @@ jstestDescribe((
             ]);
         }));
     });
+    jstestIt((
+        "test dbExecAsync REAL round-trip handling-behavior"
+    ), async function () {
+        // 2026-12-20: every finite double comes back bit-exact; sqlite's own
+        // %!.17g misrounded 1e300 and 4-31% of doubles below 1e-50.
+        let db = await dbOpenAsync({});
+        let f64 = new Float64Array(1);
+        let seed = 88172645463325252n;
+        let u64 = new BigUint64Array(f64.buffer);
+        let valActual;
+        let valList = [
+            -Number.MAX_VALUE, -5e-324, 0.1, 0.1 + 0.2, 1, 1e-300, 1e23,
+            1e300, 2 ** 53, 2 ** 53 + 2, 2.2250738585072014e-308, 5e-324,
+            8.98846567431158e307, Number.MAX_VALUE
+        ];
+        while (valList.length < 4000) {
+            // jslint bans bitwise ops: a 64-bit lcg, its bits read as a double
+            seed = BigInt.asUintN(
+                64,
+                seed * 6364136223846793005n + 1442695040888963407n
+            );
+            u64[0] = seed;
+            if (Number.isFinite(f64[0])) {
+                valList.push(f64[0]);
+            }
+        }
+        valActual = await dbExecAsync({
+            bindList: valList,
+            db,
+            responseType: "list",
+            sql: (
+                "SELECT -0.0, CAST(9007199254740993 AS REAL), 1e999;" +
+                " SELECT column1 FROM (VALUES " +
+                valList.map(function () {
+                    return "(?)";
+                }).join(",") +
+                ")"
+            )
+        });
+        assertOrThrow(Object.is(valActual[0][1][0], -0), valActual[0]);
+        assertJsonEqual(valActual[0][1].slice(1), [2 ** 53, null]);
+        assertJsonEqual(valActual[1].length, valList.length + 1);
+        valActual[1].slice(1).forEach(function ([val], ii) {
+            assertOrThrow(Object.is(val, valList[ii]), JSON.stringify([
+                ii, val, valList[ii]
+            ]));
+        });
+    });
 });
 
 jstestDescribe((
@@ -1177,9 +1225,7 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
             "IDATEADD",
             //
             "IDATEFROM",
-            // "IDATEFROMEPOCH",
             "IDATEYMDFROM",
-            // "IDATEYMDFROMEPOCH",
             //
             "IDATETO('IDATE')",
             "IDATETO('IEPOCH')",
@@ -1383,8 +1429,8 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                 ];
             });
         }).flat());
-        // r25 2026-12-18: a non-zero shift with a non-null result - all other
-        // modifier rows are +-0 or overflow to null, so a stub passed them.
+        // r25 2026-12-18: a non-zero shift with a non-null result - the other
+        // modifier rows sit at +-0, the range edge or null; a stub passed them.
         promiseList.push([
             ["IDATEADD", 20240228235959, 20240229000000, "+1 SECOND"],
             ["IDATEADD", 20261218093000, 20261218094500, "+15 MINUTE"],
@@ -1765,8 +1811,7 @@ SELECT
                 [{id: 1, std: null}]
             );
         }());
-        // r18 2026-12-18: was "quantile" with qq, valExpect never asserted
-        // (no QUANTILE function); now 22 distinct STDEV inputs, 2 orders each.
+        // 22 distinct STDEV inputs, 2 orders each.
         await Promise.all([
             [],
             [undefined, undefined, 1, 1, 2, 3, 4],
@@ -2853,13 +2898,9 @@ SELECT
                     return [ii + 1, Math.sin(0.5 * (ii + 1)) + 0.1 * ii];
                 }));
                 // test sinefit_extract-dof handling-behavior
-                // lee divides by nnn-2 (laa, lbb) and see by nnn-5 (those
-                // plus saa, spp, sww). Pin the divisors by comparing a
-                // 32-row window against an 8-row one - the ratio of the
-                // two is free of the unknown residual sum-of-squares only
-                // if we instead check the small-window NULL boundaries,
-                // which is what this does: lee goes NULL at nnn <= 2 and
-                // see at nnn <= 5, and both are finite one row later.
+                // lee divides by nnn-2 (laa, lbb), see by nnn-5 (plus saa,
+                // spp, sww), pinned at their NULL boundaries: lee NULL at
+                // nnn <= 2, see at nnn <= 5, each finite one row later.
                 valActual = await dbExecAndReturnLastTable({
                     bindList: {
                         valSine
