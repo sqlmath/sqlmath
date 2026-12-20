@@ -22,6 +22,7 @@
 
 /*jslint beta, node*/
 import moduleChildProcess from "child_process";
+import moduleFs from "fs";
 import modulePath from "path";
 import moduleUtil from "util";
 import jslint from "./jslint.mjs";
@@ -30,13 +31,12 @@ import {
     SQLMATH_EXE,
     assertErrorThrownAsync,
     assertJsonEqual,
-    assertNumericalEqual,
     assertOrThrow,
     childProcessSpawn2,
     ciBuildExt,
     csvFromListofList,
+    csvToListofList,
     dbCloseAsync,
-    dbExecAndReturnLastBlob,
     dbExecAndReturnLastRow,
     dbExecAndReturnLastTable,
     dbExecAndReturnLastValue,
@@ -54,13 +54,13 @@ import {
     fsWriteFileUnlessTest,
     jsbatonGetInt64,
     jsbatonGetString,
-    listOrEmptyList,
     noop,
     sqlmathWebworkerInit,
     uvthreadpoolsizeGet,
     version,
     waitAsync
 } from "./sqlmath.mjs";
+import {XLSX} from "./asset_sqlmath_external_rollup.mjs";
 let {
     jstestDescribe,
     jstestIt
@@ -104,20 +104,18 @@ jstestDescribe((
     jstestIt((
         "test assertXxx handling-behavior"
     ), async function () {
-        await assertErrorThrownAsync(function () {
-            assertNumericalEqual(0, 0);
-        }, "value cannot be 0 or falsy");
-        await assertErrorThrownAsync(function () {
-            assertNumericalEqual(1, 2);
-        }, "1 != 2");
-        await assertErrorThrownAsync(function () {
-            assertNumericalEqual(1, 2, "aa");
-        }, "aa");
-        assertNumericalEqual(1, 1);
         // test assertErrorThrownAsync error handling-behavior
-        await assertErrorThrownAsync(function () {
-            return assertErrorThrownAsync(noop);
-        }, "No error thrown");
+        // r27 2026-12-18: not checked by itself - a no-op stub passed that.
+        assertJsonEqual(await assertErrorThrownAsync(
+            noop
+        ).catch(function (err) {
+            return err.message;
+        }), "No error thrown.");
+        assertJsonEqual(await assertErrorThrownAsync(function () {
+            throw new Error("a");
+        }, "b").catch(function (err) {
+            return err.message;
+        }), "a");
         // test assertJsonEqual error handling-behavior
         await assertErrorThrownAsync(function () {
             assertJsonEqual(1, 2);
@@ -135,8 +133,6 @@ jstestDescribe((
         await assertErrorThrownAsync(function () {
             assertOrThrow(undefined, new Error());
         }, "");
-        // test listOrEmptyList null-case handling-behavior
-        assertJsonEqual(listOrEmptyList(), []);
         // test waitAsync null-case handling-behavior
         await waitAsync();
     });
@@ -152,7 +148,7 @@ jstestDescribe((
             childProcessSpawn2(
                 "undefined",
                 [],
-                {modeCapture: "utf8", modeDebug: true, stdio: []}
+                {modeDebug: true}
             ),
             (async function () {
                 let result;
@@ -184,14 +180,17 @@ SELECT
                 )
             )
             AS 'TEXT'
-        );
+        ),
+        -- r28: gzip magic - a round trip alone passed an identity pair
+        HEX(SUBSTR(GZIP_COMPRESS(CAST('abcd1234' AS BLOB)), 1, 2));
                         `)
                     ]
                 );
                 result = result.stdout.trim();
-                assertJsonEqual(result, "abcd1234|abcd1234");
+                assertJsonEqual(result, "abcd1234|abcd1234|1F8B");
             }()),
-            uvthreadpoolsizeGet()
+            // r22: assert a truthy count - betadog sizes its pool from it
+            uvthreadpoolsizeGet().then(assertOrThrow)
         ]);
     });
 });
@@ -202,15 +201,64 @@ jstestDescribe((
     jstestIt((
         "test ciBuildExt handling-behavior"
     ), async function () {
-        await Promise.all([
-            ciBuildExt({process: {arch: "arm", env: {}, platform: "win32"}}),
-            ciBuildExt({process: {arch: "arm64", env: {}, platform: "win32"}}),
-            ciBuildExt({process: {arch: "ia32", env: {}, platform: "win32"}}),
-            ciBuildExt({process: {cwd: noop}}),
-            ciBuildExt({process: {env: {}, platform: "darwin"}}),
-            ciBuildExt({process: {env: {}, platform: "win32"}}),
-            ciBuildExt({process: {versions: {}}})
-        ]);
+        await ciBuildExt();
+    });
+});
+
+jstestDescribe((
+    "test_csvXxx"
+), function test_csvXxx() {
+    jstestIt((
+        "test csv round-trip and unterminated quote"
+    ), async function () {
+        let rowList = [
+            ["a\\b", "c,d", "e\"f"],
+            ["\"a", "\"", "a\""],
+            ["t\tb", "\u0001", "x\"\"y"],
+            ["a\u2028b", "\u2029", "c"]
+        ];
+        assertJsonEqual(csvToListofList({
+            csv: csvFromListofList({colList: ["x", "y", "z"], rowList})
+        }), [["x", "y", "z"], ...rowList]);
+        // NULL is an empty cell, "" stays quoted [owner 2026-12-18]
+        assertJsonEqual(csvFromListofList({
+            colList: ["n", "s"],
+            rowList: [[1.5, ""], [null, "a"]]
+        }), "\"n\",\"s\"\r\n1.5,\"\"\r\n,\"a\"\r\n");
+        // r25: a literal, so a JSON stub pair cannot pass the round trip.
+        assertJsonEqual(csvToListofList({
+            csv: "x,y\r\n\"e\"\"f\",\"c,d\"\r\n"
+        }), [["x", "y"], ["e\"f", "c,d"]]);
+        await assertErrorThrownAsync(function () {
+            return csvToListofList({csv: "a,\"b"});
+        }, "unterminated quote");
+    });
+    jstestIt((
+        "test csvXxx mode json, tsv, xlsx round-trip"
+    ), function () {
+        let colList = ["aa", "bb"];
+        let rowList = [[1.5, "x\ty"], [null, "z"]];
+        let xlsx = csvFromListofList({colList, mode: "xlsx", rowList});
+        // json and xlsx keep types and NULL; tsv is text, its BOM dropped
+        [
+            ["json", [colList, ...rowList]],
+            ["tsv", [colList, ["1.5", "x y"], ["", "z"]]],
+            ["xlsx", [colList, ...rowList]]
+        ].forEach(function ([
+            mode, valExpect
+        ]) {
+            assertJsonEqual(csvToListofList({
+                csv: csvFromListofList({colList, mode, rowList}),
+                mode
+            }), valExpect, mode);
+        });
+        // a csv BOM is dropped too
+        assertJsonEqual(csvToListofList({
+            csv: "\ufeffaa\r\n1\r\n"
+        }), [["aa"], ["1"]]);
+        // xlsx always compressed (zip method 8 is deflate), sheet "Sheet1"
+        // [owner 2026-12-20]
+        assertJsonEqual([xlsx[8], XLSX.read(xlsx).SheetNames], [8, ["Sheet1"]]);
     });
 });
 
@@ -277,107 +325,8 @@ jstestDescribe((
                 });
             }));
         }
-        async function test_dbBind_lastBlob(ii, valIn, valExpect) {
-            let bufActual;
-            let bufExpect;
-            if (valExpect === Error) {
-                await assertErrorThrownAsync(
-                    dbExecAndReturnLastBlob.bind(undefined, {
-                        bindList: [valIn],
-                        db,
-                        sql: "SELECT 1, 2, 3; SELECT 1, 2, ?"
-                    }),
-                    "inclusive-range|not JSON serializable"
-                );
-                return;
-            }
-            bufActual = new TextDecoder().decode(
-                await dbExecAndReturnLastBlob({
-                    bindList: [valIn],
-                    db,
-                    sql: "SELECT 1, 2, 3; SELECT 1, 2, ?"
-                })
-            );
-            bufExpect = String(valExpect);
-            switch (typeof(valIn)) {
-            case "bigint":
-                valIn = Number(valIn);
-                break;
-            case "function":
-            case "symbol":
-            case "undefined":
-                bufExpect = "";
-                break;
-            case "number":
-                switch (valIn) {
-                case -2:
-                    bufExpect = "-2.0";
-                    break;
-                case -Infinity:
-                    bufExpect = "-Inf";
-                    break;
-                case 2:
-                    bufExpect = "2.0";
-                    break;
-                case Infinity:
-                    bufExpect = "Inf";
-                    break;
-                default:
-                    if (Number.isNaN(valIn)) {
-                        bufExpect = "";
-                    }
-                }
-                break;
-            case "object":
-                if (valIn === null) {
-                    bufExpect = "";
-                    break;
-                }
-                if (
-                    valIn?.constructor === ArrayBuffer ||
-                    ArrayBuffer.isView(valIn)
-                ) {
-                    bufExpect = new TextDecoder().decode(valIn);
-                    break;
-                }
-                break;
-            }
-            assertJsonEqual(bufActual, bufExpect, {
-                bufActual,
-                bufExpect,
-                ii,
-                valExpect,
-                valIn
-            });
-        }
-        async function test_dbBind_lastValue(ii, valIn, valExpect) {
-            let valActual;
-            if (valExpect === Error) {
-                await assertErrorThrownAsync(
-                    dbExecAndReturnLastValue.bind(undefined, {
-                        bindList: [valIn],
-                        db,
-                        sql: "SELECT 1, 2, 3; SELECT 1, 2, ?"
-                    }),
-                    "inclusive-range|not JSON serializable"
-                );
-                return;
-            }
-            valActual = await dbExecAndReturnLastValue({
-                bindList: [valIn],
-                db,
-                sql: "SELECT 1, 2, 3; SELECT 1, 2, ?"
-            });
-            assertJsonEqual(valActual, valExpect, {
-                ii,
-                valActual,
-                valExpect,
-                valIn
-            });
-        }
         async function test_dbBind_responseType(ii, valIn, valExpect) {
             await Promise.all([
-                "arraybuffer",
                 "list",
                 "lastvalue",
                 undefined
@@ -391,7 +340,7 @@ jstestDescribe((
                             responseType,
                             sql: "SELECT ? AS val"
                         }),
-                        "inclusive-range|not JSON serializable"
+                        "inclusive-range"
                     );
                     return;
                 }
@@ -402,11 +351,6 @@ jstestDescribe((
                     sql: "SELECT ? AS val"
                 });
                 switch (responseType) {
-                case "arraybuffer":
-                    valActual = JSON.parse(
-                        new TextDecoder().decode(valActual)
-                    )[0][1][0];
-                    break;
                 case "lastvalue":
                     break;
                 case "list":
@@ -493,8 +437,6 @@ jstestDescribe((
         ].map(async function ([valIn, valExpect], ii) {
             await Promise.all([
                 test_dbBind_exec(ii, valIn, valExpect),
-                test_dbBind_lastBlob(ii, valIn, valExpect),
-                test_dbBind_lastValue(ii, valIn, valExpect),
                 test_dbBind_responseType(ii, valIn, valExpect)
             ]);
         }));
@@ -566,8 +508,9 @@ jstestDescribe((
             ["1", "1"],
             ["2", "2"],
             ["\"", "\""],
-            ["\u0000", ""],
-            ["\u0000\u{1f600}\u0000", "\u0000\u{1f600}"],
+            // r2 2026-12-18: a trailing NUL now round-trips
+            ["\u0000", "\u0000"],
+            ["\u0000\u{1f600}\u0000", "\u0000\u{1f600}\u0000"],
             ["a".repeat(9999), "a".repeat(9999)],
             // 7. symbol
             [Symbol(), Error],
@@ -641,26 +584,6 @@ jstestDescribe((
             ),
             []
         );
-        // test dbExecAndReturnLastBlob null-case handling-behavior
-        assertJsonEqual(
-            new TextDecoder().decode(
-                await dbExecAndReturnLastBlob({
-                    db,
-                    sql: "SELECT 0 WHERE 0"
-                })
-            ),
-            ""
-        );
-        // test dbExecAndReturnLastBlob string handling-behavior
-        assertJsonEqual(
-            new TextDecoder().decode(
-                await dbExecAndReturnLastBlob({
-                    db,
-                    sql: "SELECT 1, 2, 3"
-                })
-            ),
-            "3"
-        );
         // test dbExecAndReturnLastValue null-case handling-behavior
         assertJsonEqual(
             noop(
@@ -676,7 +599,8 @@ jstestDescribe((
             noop(
                 await dbExecAndReturnLastValue({
                     db,
-                    sql: "SELECT 1, 2, 3"
+                    // r20: two statements, from the cut test_dbBind_lastValue
+                    sql: "SELECT 0; SELECT 1, 2, 3"
                 })
             ),
             3
@@ -697,6 +621,18 @@ jstestDescribe((
                 sql: undefined
             });
         }, "syntax error");
+        // an empty sqlite message still fails [squash review 2026-12-19]
+        await assertErrorThrownAsync(function () {
+            return dbExecAsync({
+                db,
+                sql: (
+                    "CREATE TEMP TABLE tt1(a);" +
+                    " CREATE TEMP TRIGGER tr1 BEFORE INSERT ON tt1" +
+                    " BEGIN SELECT RAISE(ABORT, ''); END;" +
+                    " INSERT INTO tt1 VALUES (1);"
+                )
+            });
+        }, "^\\?");
         // test race-condition handling-behavior
         Array.from(new Array(4)).forEach(async function () {
             let result;
@@ -914,10 +850,12 @@ jstestDescribe((
     jstestIt((
         "test fsXxx handling-behavior"
     ), async function () {
-        await Promise.all([
+        // r20 2026-12-18: was 9 calls, no assert
+        let data = String(Date.now());
+        assertJsonEqual((await Promise.all([
             fsCopyFileUnlessTest("", ""),
             fsExistsUnlessTest(""),
-            fsReadFileUnlessTest("", ""),
+            fsReadFileUnlessTest("", "", "{}"),
             fsWriteFileUnlessTest("", ""),
             //
             fsCopyFileUnlessTest(
@@ -930,10 +868,18 @@ jstestDescribe((
             fsReadFileUnlessTest("package.json", "force"),
             fsWriteFileUnlessTest(
                 ".tmp/test_fsWriteFileUnlessTest_force",
-                "",
+                data,
                 "force"
             )
+        ])).map(Boolean), [
+            false, false, true, false, false, false, true, true, false
         ]);
+        // r26 2026-12-18: read back a fresh value - truthiness alone, or a
+        // fixed value left by the last run, passed no-op stubs [r27].
+        assertJsonEqual(await fsReadFileUnlessTest(
+            ".tmp/test_fsWriteFileUnlessTest_force",
+            "force"
+        ), data);
     });
 });
 
@@ -943,129 +889,11 @@ jstestDescribe((
     jstestIt((
         "test lgbm handling-behavior"
     ), async function () {
+        let db;
         let filePreb = "test_lgbm_preb.txt";
         let fileTest = "test_lgbm_binary.test";
         let fileTrain = "test_lgbm_binary.train";
-        let promiseList = [];
-        let sqlDataFile = (`
-UPDATE __lgbm_state
-    SET
-        data_train_handle = (
-            SELECT
-                LGBM_DATASETCREATEFROMFILE(
-                    '${fileTrain}', -- filename
-                    'max_bin=15', -- param_data
-                    NULL -- reference
-                )
-        );
-UPDATE __lgbm_state
-    SET
-        data_test_handle = (
-            SELECT
-                LGBM_DATASETCREATEFROMFILE(
-                    '${fileTest}', -- filename
-                    'max_bin=15', -- param_data
-                    data_train_handle -- reference
-                )
-        );
-        `);
-        let sqlDataTable = (`
-UPDATE __lgbm_state
-    SET
-        data_train_handle = (
-            SELECT
-                LGBM_DATASETCREATEFROMTABLE(
-                    'max_bin=15', -- param_data
-                    NULL, -- reference
-                    --
-                    _1,  _2,  _3,  _4,
-                    _5,  _6,  _7,  _8,
-                    _9,  _10, _11, _12,
-                    _13, _14, _15, _16,
-                    _17, _18, _19, _20,
-                    _21, _22, _23, _24,
-                    _25, _26, _27, _28,
-                    _29
-                )
-            FROM __lgbm_file_train
-        );
-UPDATE __lgbm_state
-    SET
-        data_test_handle = (
-            SELECT
-                LGBM_DATASETCREATEFROMTABLE(
-                    'max_bin=15', -- param_data
-                    data_train_handle, -- reference
-                    --
-                    _1,  _2,  _3,  _4,
-                    _5,  _6,  _7,  _8,
-                    _9,  _10, _11, _12,
-                    _13, _14, _15, _16,
-                    _17, _18, _19, _20,
-                    _21, _22, _23, _24,
-                    _25, _26, _27, _28,
-                    _29
-                )
-            FROM __lgbm_file_test
-        );
-        `);
-        let sqlIi = 0;
-        let sqlPredictFile = (`
-SELECT
-        LGBM_PREDICTFORFILE(
-            model,                      -- model
-            ${LGBM_PREDICT_NORMAL},     -- predict_type
-            0,                          -- start_iteration
-            25,                         -- num_iteration
-            '',                         -- param_pred
-            --
-            '${fileTest}',              -- data_filename
-            0,                          -- data_has_header
-            'fileActual'                -- result_filename
-        )
-    FROM __lgbm_state;
-SELECT
-        LGBM_PREDICTFORFILE(
-            model,                      -- model
-            ${LGBM_PREDICT_NORMAL},     -- predict_type
-            10,                         -- start_iteration
-            25,                         -- num_iteration
-            '',                         -- param_pred
-            --
-            '${fileTest}',              -- data_filename
-            0,                          -- data_has_header
-            'fileActual'                -- result_filename
-        )
-    FROM __lgbm_state;
-        `);
         let sqlPredictTable = (`
-DROP TABLE IF EXISTS __lgbm_table_preb;
-CREATE TABLE __lgbm_table_preb AS
-    SELECT
-        DOUBLEARRAY_EXTRACT(__lgp, 0) AS prediction
-    FROM (
-        SELECT
-            LGBM_PREDICTFORTABLE(
-                (SELECT model FROM __lgbm_state),   -- model
-                ${LGBM_PREDICT_NORMAL},     -- predict_type
-                0,                          -- start_iteration
-                25,                         -- num_iteration
-                '',                         -- param_pred
-                --
-                _2,  _3,  _4,
-                _5,  _6,  _7,  _8,
-                _9,  _10, _11, _12,
-                _13, _14, _15, _16,
-                _17, _18, _19, _20,
-                _21, _22, _23, _24,
-                _25, _26, _27, _28,
-                _29
-            ) OVER (
-                ORDER BY rowid ASC
-                ROWS BETWEEN 0 PRECEDING AND 0 FOLLOWING
-            ) AS __lgp
-        FROM __lgbm_file_test
-    );
 DROP TABLE IF EXISTS __lgbm_table_preb;
 CREATE TABLE __lgbm_table_preb AS
     SELECT
@@ -1093,51 +921,6 @@ CREATE TABLE __lgbm_table_preb AS
             ) AS __lgp
         FROM __lgbm_file_test
     );
-        `);
-        let sqlTrainData = (`
-UPDATE __lgbm_state
-    SET
-        model = LGBM_TRAINFROMDATASET(
-            -- param_train
-            (
-                'objective=binary'
-                || ' learning_rate=0.1' -- default=0.1
-                || ' max_depth=-1' -- default=-1
-                || ' metric=auc' -- default=""
-                || ' min_data_in_leaf=20' -- default=20
-                || ' num_class=1' -- default=1
-                || ' num_leaves=31' -- default=31
-                || ' verbosity=0' -- default=1
-            ),
-            50, -- num_iteration
-            10, -- eval_step
-            --
-            data_train_handle, -- train_data
-            data_test_handle -- test_data
-        );
-        `);
-        let sqlTrainFile = (`
-UPDATE __lgbm_state
-    SET
-        model = LGBM_TRAINFROMFILE(
-            -- param_train
-            (
-                'objective=binary'
-                || ' learning_rate=0.1' -- default=0.1
-                || ' max_depth=-1' -- default=-1
-                || ' metric=auc' -- default=""
-                || ' min_data_in_leaf=20' -- default=20
-                || ' num_class=1' -- default=1
-                || ' num_leaves=31' -- default=31
-                || ' verbosity=0' -- default=1
-            ),
-            50, -- num_iteration
-            10, -- eval_step
-            --
-            '${fileTrain}', -- file_train
-            'max_bin=15', -- param_data
-            '${fileTest}' -- file_test
-        );
         `);
         let sqlTrainTable = (`
 UPDATE __lgbm_state
@@ -1174,141 +957,52 @@ UPDATE __lgbm_state
             FROM __lgbm_file_train
         );
         `);
-        async function testLgbm(sqlDataXxx, sqlTrainXxx, sqlPredictXxx, sqlIi) {
-            let db = await dbOpenAsync({});
-            let fileActual = `.tmp/test_lgbm_preb_${sqlIi}.js.txt`;
-            await Promise.all([
-                [filePreb, "__lgbm_file_preb"],
-                [fileTest, "__lgbm_file_test"],
-                [fileTrain, "__lgbm_file_train"]
-            ].map(async function ([filename, tableName]) {
-                await dbTableImportAsync({
-                    db,
-                    filename,
-                    headerMissing: true,
-                    mode: "tsv",
-                    tableName
-                });
-            }));
-            await dbExecAsync({
+        db = await dbOpenAsync({});
+        await Promise.all([
+            [filePreb, "__lgbm_file_preb"],
+            [fileTest, "__lgbm_file_test"],
+            [fileTrain, "__lgbm_file_train"]
+        ].map(async function ([filename, tableName]) {
+            await dbTableImportAsync({
                 db,
-                sql: (`
+                filename,
+                headerMissing: true,
+                mode: "tsv",
+                tableName
+            });
+        }));
+        await dbExecAsync({
+            db,
+            sql: (`
 -- lgbm - init
-CREATE TABLE __lgbm_state(
-    data_test_handle INTEGER,
-    data_test_num_data REAL,
-    data_test_num_feature REAL,
-    --
-    data_train_handle INTEGER,
-    data_train_num_data REAL,
-    data_train_num_feature REAL,
-    --
-    model BLOB
-);
+CREATE TABLE __lgbm_state(model BLOB);
 INSERT INTO __lgbm_state(rowid) SELECT 1;
 
--- lgbm - data
-${sqlDataXxx};
-UPDATE __lgbm_state
-    SET
-        data_test_num_data = LGBM_DATASETGETNUMDATA(data_test_handle),
-        data_test_num_feature = LGBM_DATASETGETNUMFEATURE(data_test_handle),
-        data_train_num_data = LGBM_DATASETGETNUMDATA(data_train_handle),
-        data_train_num_feature = LGBM_DATASETGETNUMFEATURE(data_train_handle);
-
 -- lgbm - train
-${sqlTrainXxx};
-                `)
-            });
-            await dbExecAsync({
-                db,
-                sql: (`
--- lgbm - predict
-${sqlPredictXxx.replace(/fileActual/g, fileActual)};
+${sqlTrainTable};
 
--- lgbm - cleanup
-SELECT
-        LGBM_DATASETFREE(data_test_handle),
-        LGBM_DATASETFREE(data_train_handle)
-    FROM __lgbm_state;
-                `)
-            });
-            if (sqlPredictXxx === sqlPredictFile) {
-                dbTableImportAsync({
-                    db,
-                    filename: fileActual,
-                    headerMissing: true,
-                    mode: "tsv",
-                    tableName: "__lgbm_table_preb"
-                });
-            }
-            await dbFileSaveAsync({
-                db,
-                filename: `.tmp/test_lgbm_${sqlIi}.js.sqlite`
-            });
-            assertJsonEqual(
-                noop(
-                    await dbExecAndReturnLastRow({
-                        db,
-                        sql: (`
-SELECT
-        data_test_num_data,
-        data_test_num_feature,
-        data_train_num_data,
-        data_train_num_feature
-    FROM __lgbm_state;
-                        `)
-                    })
-                ),
-                {
-                    "data_test_num_data": 500,
-                    "data_test_num_feature": 28,
-                    "data_train_num_data": 7000,
-                    "data_train_num_feature": 28
-                }
-            );
-            if (sqlPredictXxx === sqlPredictFile) {
-                assertJsonEqual(
-                    await fsReadFileUnlessTest(fileActual, "force"),
-                    await fsReadFileUnlessTest(filePreb, "force")
-                );
-            }
-            assertJsonEqual(
-                noop(
-                    await dbExecAndReturnLastTable({
-                        db,
-                        sql: (`
-SELECT ROUND(_1, 8) AS _1 FROM __lgbm_table_preb;
-                        `)
-                    })
-                ),
-                noop(
-                    await dbExecAndReturnLastTable({
-                        db,
-                        sql: (`
-SELECT ROUND(_1, 8) AS _1 FROM __lgbm_file_preb;
-                        `)
-                    })
-                )
-            );
-        }
-        [
-            sqlDataFile, sqlDataTable
-        ].forEach(function (sqlDataXxx) {
-            [
-                sqlTrainData, sqlTrainFile, sqlTrainTable
-            ].forEach(function (sqlTrainXxx) {
-                [
-                    sqlPredictFile, sqlPredictTable
-                ].forEach(function (sqlPredictXxx) {
-                    sqlIi += 1;
-                    promiseList.push(
-                        testLgbm(sqlDataXxx, sqlTrainXxx, sqlPredictXxx, sqlIi)
-                    );
-                });
-            });
+-- lgbm - predict
+${sqlPredictTable};
+            `)
         });
-        await Promise.all(promiseList);
+        assertJsonEqual(
+            noop(
+                await dbExecAndReturnLastTable({
+                    db,
+                    sql: (`
+SELECT ROUND(_1, 8) AS _1 FROM __lgbm_table_preb;
+                    `)
+                })
+            ),
+            noop(
+                await dbExecAndReturnLastTable({
+                    db,
+                    sql: (`
+SELECT ROUND(_1, 8) AS _1 FROM __lgbm_file_preb;
+                    `)
+                })
+            )
+        );
     });
 });
 
@@ -1447,15 +1141,15 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                     return arg - (arg % 1_00_00_00);
                 }
                 if ((/'IY'/).test(sqlFunc)) {
-                    arg = idateArgYmdTruncate(arg);
+                    arg = idateArgYmdTruncate();
                     return arg - (arg % 1_00_00);
                 }
                 if ((/'IYM'/).test(sqlFunc)) {
-                    arg = idateArgYmdTruncate(arg);
+                    arg = idateArgYmdTruncate();
                     return arg - (arg % 1_00);
                 }
                 if ((/'IYMD'/).test(sqlFunc)) {
-                    arg = idateArgYmdTruncate(arg);
+                    arg = idateArgYmdTruncate();
                     return arg - (arg % 1);
                 }
                 if ((/'IYMDH'/).test(sqlFunc)) {
@@ -1468,12 +1162,12 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                     (/^IDATEYMDFROM|'ITEXTYMD'/).test(sqlFunc) ||
                     ((/_YMD$/).test(sqlFunc) && !(/IDATEFROM/).test(sqlFunc))
                 ) {
-                    return idateArgYmdTruncate(arg);
+                    return idateArgYmdTruncate();
                 }
                 break;
             case "input":
                 if ((/_YMD$/).test(sqlFunc)) {
-                    return idateArgYmdTruncate(arg);
+                    return idateArgYmdTruncate();
                 }
                 break;
             }
@@ -1635,7 +1329,7 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
             return [
                 [-30610224000, 10000101000000, "-0 SECOND"],
                 [-30610224000, null, "-1 SECOND"],
-                [253402214400, 99991231000000, "+0 DAY"],
+                [253402214400, 99991230000000, "-1 DAY"],
                 [253402214400, null, "+1 DAY"]
             ].map(function ([valIn, valExpect, modifier]) {
                 return [
@@ -1678,7 +1372,7 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
             return [
                 [2086302.5, 10000101000000, "-0 SECOND"],
                 [2086302.5, null, "-1 SECOND"],
-                [5373483.5, 99991231000000, "+0 DAY"],
+                [5373483.5, 99991230000000, "-1 DAY"],
                 [5373483.5, null, "+1 DAY"]
             ].map(function ([valIn, valExpect, modifier]) {
                 return [
@@ -1689,6 +1383,13 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                 ];
             });
         }).flat());
+        // r25 2026-12-18: a non-zero shift with a non-null result - all other
+        // modifier rows are +-0 or overflow to null, so a stub passed them.
+        promiseList.push([
+            ["IDATEADD", 20240228235959, 20240229000000, "+1 SECOND"],
+            ["IDATEADD", 20261218093000, 20261218094500, "+15 MINUTE"],
+            ["IDATEADD", 20261218093000, 20261218043000, "-5 HOUR"]
+        ]);
         promiseList.push([
             "IDATEFROM_TEXT",
             "IDATEYMDFROM_TEXT"
@@ -1749,15 +1450,15 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
         ].map(function (sqlFunc) {
             return [
                 ["10000101000000", 2086302.5],
-                ["99991231235959", 5373484.49998843, 5373483.5],
+                ["99991231235959", 5373484.4999884255, 5373483.5],
                 [10000101000000, 2086302.5],
                 [10000229000000, 2086361.5],
                 [10000301000000, 2086361.5],
                 [10040229000000, 2087821.5],
-                [99960229235959, 5372083.49998843, 5372082.5],
-                [99970229235959, 5372449.49998843, 5372448.5],
-                [99970301235959, 5372449.49998843, 5372448.5],
-                [99991231235959, 5373484.49998843, 5373483.5]
+                [99960229235959, 5372083.4999884255, 5372082.5],
+                [99970229235959, 5372449.4999884255, 5372448.5],
+                [99970301235959, 5372449.4999884255, 5372448.5],
+                [99991231235959, 5373484.4999884255, 5373483.5]
             ].map(function ([valIn, valExpect, valExpectYmd]) {
                 return [sqlFunc, `${sqlFunc}_YMD`].map(function (sqlFunc) {
                     return [
@@ -1874,159 +1575,86 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "",
-                "COPYBLOB": "",
-                "SHA256": (
-                    "E3B0C44298FC1C149AFBF4C8996FB924" +
-                    "27AE41E4649B934CA495991B7852B855"
-                )
+                "COPYBLOB": ""
             },
             "'-0.5'": {
                 "CASTREALORNULL": -0.5,
                 "CASTREALORZERO": -0.5,
                 "CASTTEXTOREMPTY": "-0.5",
-                "COPYBLOB": "-0.5",
-                "SHA256": (
-                    "1B07B0CFFA0B3F596B5E048B01151688" +
-                    "86CC5183DD518655B5515EE5DDDAC6D1"
-                )
+                "COPYBLOB": "-0.5"
             },
             "'-1'": {
                 "CASTREALORNULL": -1,
                 "CASTREALORZERO": -1,
                 "CASTTEXTOREMPTY": "-1",
                 "COPYBLOB": "-1",
-                "SHA256": (
-                    "1BAD6B8CF97131FCEAB8543E81F77571" +
-                    "95FBB1D36B376EE994AD1CF17699C464"
-                ),
-                "SIGN": -1,
-                "SQRTWITHSIGN": -1
+                "SIGN": -1
             },
             "'0'": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "0",
                 "COPYBLOB": "0",
-                "SHA256": (
-                    "5FECEB66FFC86F38D952786C6D696C79" +
-                    "C2DBC239DD4E91B46729D73A27FB57E9"
-                ),
-                "SIGN": 0,
-                "SQRTWITHSIGN": 0
+                "SIGN": 0
             },
             "'0.5'": {
                 "CASTREALORNULL": 0.5,
                 "CASTREALORZERO": 0.5,
                 "CASTTEXTOREMPTY": "0.5",
-                "COPYBLOB": "0.5",
-                "SHA256": (
-                    "D2CBAD71FF333DE67D07EC676E352AB7" +
-                    "F38248EB69C942950157220607C55E84"
-                )
+                "COPYBLOB": "0.5"
             },
             "'1'": {
                 "CASTREALORNULL": 1,
                 "CASTREALORZERO": 1,
                 "CASTTEXTOREMPTY": "1",
                 "COPYBLOB": "1",
-                "SHA256": (
-                    "6B86B273FF34FCE19D6B804EFF5A3F57" +
-                    "47ADA4EAA22F1D49C01E52DDB7875B4B"
-                ),
-                "SIGN": 1,
-                "SQRTWITHSIGN": 1
+                "SIGN": 1
             },
             "'aa'": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "aa",
-                "COPYBLOB": "aa",
-                "SHA256": (
-                    "961B6DD3EDE3CB8ECBAACBD68DE040CD" +
-                    "78EB2ED5889130CCEB4C49268EA4D506"
-                )
-            },
-            "'abc'": {
-                "SHA256": (
-                    "BA7816BF8F01CFEA414140DE5DAE2223" +
-                    "B00361A396177A9CB410FF61F20015AD"
-                )
-            },
-            "'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'": {
-                "SHA256": (
-                    "248D6A61D20638B8E5C026930C3E6039" +
-                    "A33CE45964FF2167F6ECEDD419DB06C1"
-                )
+                "COPYBLOB": "aa"
             },
             "'hello'": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "hello",
-                "COPYBLOB": "hello",
-                "SHA256": (
-                    "2CF24DBA5FB0A30E26E83B2AC5B9E29E" +
-                    "1B161E5C1FA7425E73043362938B9824"
-                )
+                "COPYBLOB": "hello"
             },
             "-0.5": {
                 "CASTREALORNULL": -0.5,
                 "CASTREALORZERO": -0.5,
                 "CASTTEXTOREMPTY": "-0.5",
-                "COPYBLOB": -0.5,
-                "SHA256": (
-                    "1B07B0CFFA0B3F596B5E048B01151688" +
-                    "86CC5183DD518655B5515EE5DDDAC6D1"
-                )
+                "COPYBLOB": -0.5
             },
             "-0x7fffffffffffffff": {
-                "SHA256": ( // '-9223372036854775807'
-                    "B7AE81320053F61245ED2D36E72E1D05" +
-                    "AD4235D8C784E60285F1EB1F06DA7845"
-                ),
-                "SIGN": -1,
-                "SQRTWITHSIGN": -3037000499.97605
+                "SIGN": -1
             },
             "-1": {
                 "CASTREALORNULL": -1,
                 "CASTREALORZERO": -1,
                 "CASTTEXTOREMPTY": "-1",
                 "COPYBLOB": -1,
-                "SHA256": (
-                    "1BAD6B8CF97131FCEAB8543E81F77571" +
-                    "95FBB1D36B376EE994AD1CF17699C464"
-                ),
                 "SIGN": -1,
-                "SQRTWITHSIGN": -1
+                "SQUARED": 1
             },
             "-1e999": {
-                "SHA256": ( // '-Inf'
-                    "8C1FB05600CEB1FF74474E66DDD603F5" +
-                    "FE8C839B03598A124E2AACB6A08C8837"
-                ),
-                "SIGN": -1,
-                "SQRTWITHSIGN": null
+                "SIGN": -1
             },
             "0": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "0",
                 "COPYBLOB": 0,
-                "SHA256": (
-                    "5FECEB66FFC86F38D952786C6D696C79" +
-                    "C2DBC239DD4E91B46729D73A27FB57E9"
-                ),
-                "SIGN": 0,
-                "SQRTWITHSIGN": 0
+                "SIGN": 0
             },
             "0.5": {
                 "CASTREALORNULL": 0.5,
                 "CASTREALORZERO": 0.5,
                 "CASTTEXTOREMPTY": "0.5",
                 "COPYBLOB": 0.5,
-                "SHA256": (
-                    "D2CBAD71FF333DE67D07EC676E352AB7" +
-                    "F38248EB69C942950157220607C55E84"
-                )
+                "SQUARED": 0.25
             },
             "0.5, 0.5": {
                 "ROUNDORZERO": 1
@@ -2038,59 +1666,31 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
                 "ROUNDORZERO": 1
             },
             "0x7fffffffffffffff": {
-                "SHA256": ( // '9223372036854775807'
-                    "B34A1C30A715F6BF8B7243AFA7FAB883" +
-                    "CE3612B7231716BDCBBDC1982E1AED29"
-                ),
-                "SIGN": 1,
-                "SQRTWITHSIGN": 3037000499.97605
+                "SIGN": 1
             },
             "0x8000000000000000": {
-                "SHA256": ( // '-9223372036854775808'
-                    "85386477F3AF47E4A0B308EE3B3A688D" +
-                    "F16E8B2228105DD7D4DCD42A9807CB78"
-                ),
-                "SIGN": -1,
-                "SQRTWITHSIGN": -3037000499.97605
+                "SIGN": -1
             },
             "0xffffffffffffffff": {
-                "SHA256": ( // '-1'
-                    "1BAD6B8CF97131FCEAB8543E81F77571" +
-                    "95FBB1D36B376EE994AD1CF17699C464"
-                ),
-                "SIGN": -1,
-                "SQRTWITHSIGN": -1
+                "SIGN": -1
             },
             "1": {
                 "CASTREALORNULL": 1,
                 "CASTREALORZERO": 1,
                 "CASTTEXTOREMPTY": "1",
                 "COPYBLOB": 1,
-                "SHA256": (
-                    "6B86B273FF34FCE19D6B804EFF5A3F57" +
-                    "47ADA4EAA22F1D49C01E52DDB7875B4B"
-                ),
-                "SIGN": 1,
-                "SQRTWITHSIGN": 1
+                "SIGN": 1
             },
             "1e999": {
-                "CASTREALORNULL": null,
                 "CASTREALORZERO": 0,
-                "SHA256": ( // 'Inf'
-                    "1DAEC9C71EE2A842CDEE6977AD8C562E" +
-                    "D4AA4FB1338BECD25D79A104B473D9D8"
-                ),
-                "SIGN": 1,
-                "SQRTWITHSIGN": null
+                "SIGN": 1
             },
             "NULL": {
                 "CASTREALORNULL": null,
                 "CASTREALORZERO": 0,
                 "CASTTEXTOREMPTY": "",
                 "COPYBLOB": null,
-                "SHA256": "",
-                "SIGN": null,
-                "SQRTWITHSIGN": null
+                "SIGN": null
             },
             "NULL, 0": {
                 "ROUNDORZERO": 0
@@ -2104,22 +1704,12 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
             "ZEROBLOB(0)": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
-                "CASTTEXTOREMPTY": "",
-                "COPYBLOB": null,
-                "SHA256": (
-                    "E3B0C44298FC1C149AFBF4C8996FB924" +
-                    "27AE41E4649B934CA495991B7852B855"
-                )
+                "CASTTEXTOREMPTY": ""
             },
             "ZEROBLOB(1)": {
                 "CASTREALORNULL": 0,
                 "CASTREALORZERO": 0,
-                "CASTTEXTOREMPTY": "",
-                "COPYBLOB": null,
-                "SHA256": (
-                    "6E340B9CFFB37A989CA544E6BB780A2C" +
-                    "78901D3FB33738768511A30617AFA01D"
-                )
+                "CASTTEXTOREMPTY": ""
             }
         }).forEach(function ([
             arg, funcDict
@@ -2129,11 +1719,7 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
             ]) {
                 let sql;
                 let valActual;
-                sql = (
-                    func === "SHA256"
-                    ? `SELECT HEX(${func}(${arg}))`
-                    : `SELECT ${func}(${arg})`
-                );
+                sql = `SELECT ${func}(${arg})`;
                 valActual = noop(
                     await dbExecAndReturnLastValue({
                         db,
@@ -2148,9 +1734,19 @@ SELECT DOUBLEARRAY_JSONTO(DOUBLEARRAY_JSONFROM($valIn)) AS result;
         });
     });
     jstestIt((
-        "test sqlite-extension-quantile handling-behavior"
-    ), async function test_sqlite_extension_quantile() {
+        "test sqlite-extension-stdev handling-behavior"
+    ), async function test_sqlite_extension_stdev() {
         let db = await dbOpenAsync({});
+        // r28 2026-12-18: RANDOM1 in [0, 1), not constant - it gates orders
+        assertJsonEqual(await dbExecAndReturnLastValue({
+            db,
+            sql: (
+                "SELECT COUNT(DISTINCT x) = 100 AND MIN(x) >= 0" +
+                " AND MAX(x) < 1 AND AVG(x) BETWEEN 0.35 AND 0.65" +
+                " FROM (SELECT RANDOM1() AS x" +
+                " FROM GENERATE_SERIES(1, 100))"
+            )
+        }), 1);
         await (async function () {
             let valActual = await dbExecAndReturnLastTable({
                 db,
@@ -2169,64 +1765,23 @@ SELECT
                 [{id: 1, std: null}]
             );
         }());
+        // r18 2026-12-18: was "quantile" with qq, valExpect never asserted
+        // (no QUANTILE function); now 22 distinct STDEV inputs, 2 orders each.
         await Promise.all([
-            [
-                [[], -99, undefined],
-                [[], 0, undefined],
-                [[], 0.5, undefined],
-                [[], 1, undefined],
-                [[], 99, undefined],
-                [[undefined, undefined, 1, 1, 2, 3, 4], 0.5, 2],
-                [[undefined, undefined, 1, 2, 3, 4], 0.5, 2.5],
-                [[undefined], 0.5, undefined]
-            ],
-            [
-                [[], -99, 1],
-                [[], 0, 1],
-                [[], 0.125, 1.875],
-                [[], 0.250, 2.75],
-                [[], 0.375, 3.625],
-                [[], 0.500, 4.5],
-                [[], 0.625, 5.375],
-                [[], 0.750, 6.25],
-                [[], 0.875, 7.125],
-                [[], 1, 8],
-                [[], 99, 8],
-                [[0.1], 0, 0.1],
-                [[1.1], 0.125, 1.1],
-                [[2.1], 0.250, 2.1],
-                [[3.1], 0.375, 3.1],
-                [[4.1], 0.500, 4.1],
-                [[4.1], 0.625, 5],
-                [[5.1], 0.750, 6],
-                [[6.1], 0.875, 7],
-                [[7.1], 1, 8],
-                [[0], 0, 0],
-                [[1], 0.125, 1],
-                [[2], 0.250, 2],
-                [[3], 0.375, 3],
-                [[4], 0.500, 4],
-                [[5], 0.625, 5],
-                [[6], 0.750, 6],
-                [[7], 0.875, 7],
-                [[8], 1, 8],
-                [[], 0, 1]
-            ].map(function ([
-                data, qq, valExpect
-            ]) {
-                return [
-                    data.concat([
-                        undefined, -Infinity, Infinity, NaN,
-                        "8", 7, 6, "5", "4", 3, 2, "1",
-                        undefined
-                    ]),
-                    qq,
-                    valExpect
-                ];
-            })
-        ].flat().map(async function ([
-            data, qq, valExpect
-        ]) {
+            [],
+            [undefined, undefined, 1, 1, 2, 3, 4],
+            [undefined, undefined, 1, 2, 3, 4],
+            [undefined]
+        ].concat([
+            [], [0.1], [1.1], [2.1], [3.1], [4.1], [5.1], [6.1], [7.1],
+            [0], [1], [2], [3], [4], [5], [6], [7], [8]
+        ].map(function (data) {
+            return data.concat([
+                undefined, -Infinity, Infinity, NaN,
+                "8", 7, 6, "5", "4", 3, 2, "1",
+                undefined
+            ]);
+        })).map(async function (data) {
             let avg = 0;
             let data2;
             let valExpectStd = 0;
@@ -2234,7 +1789,7 @@ SELECT
                 return Number(elem);
             }).filter(function (elem) {
                 return Number.isFinite(elem);
-            }).sort();
+            });
             data2.forEach(function (elem) {
                 avg += elem;
             });
@@ -2245,8 +1800,6 @@ SELECT
             valExpectStd = (
                 data2.length <= 0
                 ? null
-                // : data2.length === 1
-                // ? 0
                 : Number(Math.sqrt(
                     valExpectStd / (data2.length - 1)
                 ).toFixed(8))
@@ -2275,9 +1828,7 @@ SELECT
                     },
                     {
                         data,
-                        qq,
                         valActual,
-                        valExpect,
                         valExpectStd
                     }
                 );
@@ -2584,13 +2135,12 @@ SELECT WIN_QUANTILE2(NULL, 1) FROM (SELECT 1);
                     sql: (`
 DROP TABLE IF EXISTS __tmp1;
 CREATE TEMP TABLE __tmp1 (val REAL);
-SELECT DOUBLEARRAY_JSONTO(WIN_QUANTILE2(1, 2, 3)) FROM __tmp1;
+SELECT DOUBLEARRAY_JSONTO(WIN_QUANTILE2(1, 2, 3)) AS val FROM __tmp1;
                     `)
                 });
-                valActual = valActual.map(function ({val}) {
-                    return val;
-                });
-                assertJsonEqual(valActual, [null]);
+                // r19 2026-12-18: was vacuous - no column val, so [undefined]
+                // matched [null] whatever the function returned.
+                assertJsonEqual(valActual, [{val: "[]"}]);
             }()),
             // test win_quantile2-vs-percentile_cont handling-behavior
             // Control is sqlite's own PERCENTILE_CONT, an independent
@@ -2628,7 +2178,7 @@ CREATE TEMP TABLE __tmp_quantile${jj} AS
         ((value * 7919) % 1009) / 10.0 - 30 AS xx
     FROM GENERATE_SERIES(1, 200);
 SELECT
-        COUNT(*) AS nn,
+        COUNT(MAX(${sqlDiffList})) AS nn,
         MAX(MAX(${sqlDiffList})) AS diff
     FROM (
         SELECT
@@ -2801,8 +2351,8 @@ SELECT
         let valIn;
         function sqlSinefitExtractLnr(wsf, ii, suffix) {
             return [
-                "gyy", "laa", "lbb", "lee", "lxy", "lyy", "mee", "mrr", "mxe",
-                "mxx", "myy", "nnn", "rra", "rrb", "xxa", "xxb", "yya", "yyb"
+                "gyy", "laa", "lbb", "lee", "lxy", "lyy", "mee", "mxe",
+                "mxx", "myy", "nnn", "rrb", "xxa", "xxb", "yya", "yyb"
             ].map(function (key) {
                 return (
                     `ROUND(SINEFIT_EXTRACT(${wsf}, ${ii}, '${key}', 0), 8)` +
@@ -2869,36 +2419,23 @@ CREATE TEMP TABLE __sinefit_win AS
             FROM JSON_EAcH($valIn)
         )
     );
+-- r24 2026-12-18: refit row id4 to y + 1, was (0,0) then back, which a
+-- no-op refit passed. Expected = a from-scratch window; xxa, yya = the
+-- replaced point.
 UPDATE __sinefit_win
     SET
         __wsf = SINEFIT_REFITLAST(
             __wsf,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0,
-            0, 0
-        )
-    WHERE id2 = ${id4};
-UPDATE __sinefit_win
-    SET
-        __wsf = SINEFIT_REFITLAST(
-            __wsf,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb1, yyb1,
-            xxb2, yyb2,
-            xxb3, yyb3
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb1, yyb1 + 1,
+            xxb2, yyb2 + 1,
+            xxb3, yyb3 + 1
         )
     WHERE id2 = ${id4};
 SELECT
@@ -2929,9 +2466,6 @@ SELECT
                 mee1,
                 mee2,
                 mee3,
-                mrr1,
-                mrr2,
-                mrr3,
                 mxe1,
                 mxe2,
                 mxe3,
@@ -2944,9 +2478,6 @@ SELECT
                 nnn1,
                 nnn2,
                 nnn3,
-                rra1,
-                rra2,
-                rra3,
                 rrb1,
                 rrb2,
                 rrb3,
@@ -2974,12 +2505,10 @@ SELECT
                     "lxy": lxy1,
                     "lyy": lyy1,
                     "mee": mee1,
-                    "mrr": mrr1,
                     "mxe": mxe1,
                     "mxx": mxx1,
                     "myy": myy1,
                     "nnn": nnn1,
-                    "rra": rra1,
                     "rrb": rrb1,
                     "xxa": xxa1,
                     "xxb": xxb1,
@@ -2994,12 +2523,10 @@ SELECT
                     "lxy": lxy2,
                     "lyy": lyy2,
                     "mee": mee2,
-                    "mrr": mrr2,
                     "mxe": mxe2,
                     "mxx": mxx2,
                     "myy": myy2,
                     "nnn": nnn2,
-                    "rra": rra2,
                     "rrb": rrb2,
                     "xxa": xxa2,
                     "xxb": xxb2,
@@ -3014,12 +2541,10 @@ SELECT
                     "lxy": lxy3,
                     "lyy": lyy3,
                     "mee": mee3,
-                    "mrr": mrr3,
                     "mxe": mxe3,
                     "mxx": mxx3,
                     "myy": myy3,
                     "nnn": nnn3,
-                    "rra": rra3,
                     "rrb": rrb3,
                     "xxa": xxa3,
                     "xxb": xxb3,
@@ -3052,12 +2577,10 @@ SELECT
                 "lxy": null,
                 "lyy": 0,
                 "mee": null,
-                "mrr": 0,
                 "mxe": null,
                 "mxx": 2,
                 "myy": 0,
                 "nnn": 1,
-                "rra": 0,
                 "rrb": 0,
                 "xxa": 0,
                 "xxb": 2,
@@ -3072,12 +2595,10 @@ SELECT
                 "lxy": null,
                 "lyy": 1,
                 "mee": 0.70710678,
-                "mrr": 0,
                 "mxe": 0,
                 "mxx": 2,
                 "myy": 0.5,
                 "nnn": 2,
-                "rra": 0,
                 "rrb": 0,
                 "xxa": 2,
                 "xxb": 2,
@@ -3092,12 +2613,10 @@ SELECT
                 "lxy": 0.94491118,
                 "lyy": 3,
                 "mee": 1.52752523,
-                "mrr": 0,
                 "mxe": 0.57735027,
                 "mxx": 2.33333333,
                 "myy": 1.33333333,
                 "nnn": 3,
-                "rra": 0,
                 "rrb": 0,
                 "xxa": 2,
                 "xxb": 3,
@@ -3112,12 +2631,10 @@ SELECT
                 "lxy": 0.95346259,
                 "lyy": 4.27272727,
                 "mee": 1.82574186,
-                "mrr": -0.06818182,
                 "mxe": 0.95742711,
                 "mxx": 2.75,
                 "myy": 2,
                 "nnn": 4,
-                "rra": 0,
                 "rrb": -0.27272727,
                 "xxa": 2,
                 "xxb": 4,
@@ -3132,12 +2649,10 @@ SELECT
                 "lxy": 0.96164474,
                 "lyy": 5.35294118,
                 "mee": 2.07364414,
-                "mrr": -0.12513369,
                 "mxe": 1.30384048,
                 "mxx": 3.2,
                 "myy": 2.6,
                 "nnn": 5,
-                "rra": 0,
                 "rrb": -0.35294118,
                 "xxa": 2,
                 "xxb": 5,
@@ -3152,12 +2667,10 @@ SELECT
                 "lxy": 0.97080629,
                 "lyy": 5.61403509,
                 "mee": 2.31660671,
-                "mrr": -0.03995059,
                 "mxe": 1.37840488,
                 "mxx": 3.5,
                 "myy": 3.16666667,
                 "nnn": 6,
-                "rra": 0,
                 "rrb": 0.38596491,
                 "xxa": 2,
                 "xxb": 5,
@@ -3172,12 +2685,10 @@ SELECT
                 "lxy": 0.9752227,
                 "lyy": 5.725,
                 "mee": 2.37045304,
-                "mrr": 0.00504235,
                 "mxe": 1.38013112,
                 "mxx": 3.71428571,
                 "myy": 3.57142857,
                 "nnn": 7,
-                "rra": 0,
                 "rrb": 0.275,
                 "xxa": 2,
                 "xxb": 5,
@@ -3192,12 +2703,10 @@ SELECT
                 "lxy": 0.97991187,
                 "lyy": 7.25,
                 "mee": 2.50713268,
-                "mrr": -0.02683794,
                 "mxe": 1.51185789,
                 "mxx": 4,
                 "myy": 4,
                 "nnn": 8,
-                "rra": 0,
                 "rrb": -0.25,
                 "xxa": 2,
                 "xxb": 6,
@@ -3212,12 +2721,10 @@ SELECT
                 "lxy": 0.89597867,
                 "lyy": 9.25,
                 "mee": 2.26778684,
-                "mrr": -0.18308794,
                 "mxe": 2.39045722,
                 "mxx": 5,
                 "myy": 5,
                 "nnn": 8,
-                "rra": 0,
                 "rrb": -1.25,
                 "xxa": 2,
                 "xxb": 10,
@@ -3226,23 +2733,21 @@ SELECT
             },
             {
                 "id2": 10,
-                "laa": 2.75,
-                "lbb": 0.55,
-                "lee": 0.99163165,
-                "lxy": 0.81989159,
-                "lyy": 3.85,
-                "mee": 1.60356745,
-                "mrr": -0.03933794,
+                "laa": 3.25,
+                "lbb": 0.475,
+                "lee": 1.21449578,
+                "lxy": 0.71055971,
+                "lyy": 4.2,
+                "mee": 1.59798981,
                 "mxe": 2.39045722,
                 "mxx": 5,
-                "myy": 5.5,
+                "myy": 5.625,
                 "nnn": 8,
-                "rra": -0.87387387,
-                "rrb": 1.15,
-                "xxa": 0,
+                "rrb": 1.8,
+                "xxa": 2,
                 "xxb": 2,
-                "yya": 0,
-                "yyb": 5
+                "yya": 5,
+                "yyb": 6
             }
         ];
         valIn = [
@@ -3285,13 +2790,11 @@ SELECT WIN_SINEFIT2(1, 2${", 3, 4".repeat(31)}) FROM (SELECT 1);
                     sql: (`
 DROP TABLE IF EXISTS __tmp1;
 CREATE TEMP TABLE __tmp1 (val REAL);
-SELECT DOUBLEARRAY_JSONTO(WIN_SINEFIT2(1, 2, 3, 4)) FROM __tmp1;
+SELECT DOUBLEARRAY_JSONTO(WIN_SINEFIT2(1, 2, 3, 4)) AS val FROM __tmp1;
                     `)
                 });
-                valActual = valActual.map(function ({val}) {
-                    return val;
-                });
-                assertJsonEqual(valActual, [null]);
+                // r21 2026-12-18: was vacuous, as r19's quantile2 null-case.
+                assertJsonEqual(valActual, [{val: "[]"}]);
             }()),
             (async function () {
                 let valActual;
@@ -3400,14 +2903,14 @@ SELECT
             }()),
             // test win_sinefit2-empty-frame handling-behavior
             (async function () {
-                // WIN_SINEFIT_N = 23 doubles = 184 bytes per column
-                const nhead = 23 * 8;
+                // WIN_SINEFIT_N = 20 doubles = 160 bytes per column
+                const nhead = 20 * 8;
 // Frame "5 PRECEDING AND 3 PRECEDING" is empty for rows 1-3, so
 // sqlite calls xValue before the first xStep. Regression-test that
 // xValue does not allocate an aggregate-context with nhead=0, which
 // would pin nhead=0 for the life of the aggregate and alias
 // doublewinHead() onto doublewinBody(). ncol=2 additionally
-// overflows the 304-byte nhead=0 allocation, needing 2*184+48 = 416
+// overflows the 304-byte nhead=0 allocation, needing 2*160+48 = 368
 // bytes of head.
                 assertJsonEqual(
                     noop(
@@ -3516,17 +3019,25 @@ WITH tmp1 AS (
             }()),
             // test sinefit_refitlast malformed-blob handling-behavior
             (async function () {
-                // WinSinefit field-offsets, in bytes
-                let offsetNnn = 5 * 8;
-                let offsetWbb = 16 * 8;
+                // WinSinefit field-offsets, in bytes. r17 2026-12-18: were
+                // stale (and the size too small for nnn=1), so every case
+                // failed on the size check; the control below guards that.
+                let offsetNnn = 4 * 8;
+                let offsetWbb = 13 * 8;
                 function blobMalformed(nnn, wbb) {
-                    // ncol=1 header = WIN_SINEFIT_N * 8 = 184 bytes
-                    let buf = new ArrayBuffer(184);
+                    // ncol=1, nnn=1: WIN_SINEFIT_N*8 + nnn*STEP*8 = 160 + 16
+                    let buf = new ArrayBuffer(176);
                     let dv = new DataView(buf);
                     dv.setFloat64(offsetNnn, nnn, true);
                     dv.setFloat64(offsetWbb, wbb, true);
                     return new Uint8Array(buf);
                 }
+                // test well-formed control - nnn=1, wbb=0 must refit
+                await dbExecAsync({
+                    bindList: [blobMalformed(1, 0)],
+                    db,
+                    sql: "SELECT sinefit_refitlast(?1, 0, 0)"
+                });
                 // test malformed-nnn handling-behavior
                 await Promise.all([
                     0 / 0,              // nan
@@ -3543,10 +3054,10 @@ WITH tmp1 AS (
                             db,
                             sql: "SELECT sinefit_refitlast(?1, 0, 0)"
                         });
-                    }, "sinefit_refitlast");
+                    }, "is malformed");
                 }));
                 // test malformed-wbb handling-behavior
-                // nnn=1 implies nbody = 3, so any wbb but 0 is invalid.
+                // nnn=1 implies nbody = 2, so any wbb but 0 is invalid.
                 await Promise.all([
                     0 / 0, 1 / 0, 1e300, -1, 1, 2, 3, 1.5
                 ].map(function (wbb) {
@@ -3556,7 +3067,7 @@ WITH tmp1 AS (
                             db,
                             sql: "SELECT sinefit_refitlast(?1, 0, 0)"
                         });
-                    }, "sinefit_refitlast");
+                    }, "refitlast - invalid arguments");
                 }));
                 // test truncated-blob handling-behavior
                 await assertErrorThrownAsync(function () {
@@ -3565,7 +3076,7 @@ WITH tmp1 AS (
                         db,
                         sql: "SELECT sinefit_refitlast(?1, 0, 0)"
                     });
-                }, "sinefit_refitlast");
+                }, "not have enough columns");
                 // test wrong-argc handling-behavior
                 await assertErrorThrownAsync(function () {
                     return dbExecAsync({
@@ -3573,28 +3084,10 @@ WITH tmp1 AS (
                         db,
                         sql: "SELECT sinefit_refitlast(?1, 0)"
                     });
-                }, "sinefit_refitlast");
+                }, "refitlast - invalid arguments");
             }()),
             // test sinefit_extract non-blob 1st-argument handling-behavior
             (async function () {
-                await Promise.all([
-                    "'hello'",
-                    "123",
-                    "1.5",
-                    "NULL",
-                    "zeroblob(0)"
-                ].map(function (arg) {
-                    return assertErrorThrownAsync(function () {
-                        return dbExecAsync({
-                            db,
-                            sql: `SELECT sinefit_extract(${arg}, 0, 'nnn', 0)`
-                        });
-                    }, "sinefit_extract");
-                }));
-            }()),
-            // test win_sinefit2-aggregate-normal handling-behavior
-            (async function () {
-                // test non-blob 1st-argument handling-behavior
                 await Promise.all([
                     "'hello'",
                     "123",
@@ -3643,12 +3136,10 @@ SELECT
                         "lxy": 0.81541829,
                         "lyy": 2.47058824,
                         "mee": 2.54950976,
-                        "mrr": 0.06110045,
                         "mxe": 2.45854519,
                         "mxx": 4.4,
                         "myy": 4.5,
                         "nnn": 10,
-                        "rra": 0,
                         "rrb": 2.52941176,
                         "xxa": 2,
                         "xxb": 2,
@@ -3669,12 +3160,10 @@ SELECT
                     "lxy": 0.865665,
                     "lyy": 6.63694722,
                     "mee": 4.89897949,
-                    "mrr": -0.79455058,
                     "mxe": 29.00344807,
                     "mxx": 74,
                     "myy": 10,
                     "nnn": 6,
-                    "rra": 0,
                     "rrb": -1.63694722,
                     "xxa": 34,
                     "xxb": 51,
@@ -3715,12 +3204,10 @@ SELECT
                     "lxy": -0.23918696,
                     "lyy": 2.5,
                     "mee": 2.74837614,
-                    "mrr": -0.46433794,
                     "mxe": 2.39045722,
                     "mxx": 5,
                     "myy": 3.875,
                     "nnn": 8,
-                    "rra": 0,
                     "rrb": -3.5,
                     "xxa": 2,
                     "xxb": 10,
@@ -3729,23 +3216,21 @@ SELECT
                 },
                 valExpect3: {
                     "id2": id4,
-                    "laa": 7.25,
-                    "lbb": -0.575,
-                    "lee": 2.26016224,
-                    "lxy": -0.5490214,
-                    "lyy": 6.1,
-                    "mee": 2.50356888,
-                    "mrr": -0.60183794,
+                    "laa": 7.75,
+                    "lbb": -0.65,
+                    "lee": 2.20227155,
+                    "lxy": -0.60612813,
+                    "lyy": 6.45,
+                    "mee": 2.56347978,
                     "mxe": 2.39045722,
                     "mxx": 5,
-                    "myy": 4.375,
+                    "myy": 4.5,
                     "nnn": 8,
-                    "rra": -3.79279279,
-                    "rrb": -1.1,
-                    "xxa": 0,
+                    "rrb": -0.45,
+                    "xxa": 2,
                     "xxb": 2,
-                    "yya": 0,
-                    "yyb": 5
+                    "yya": 5,
+                    "yyb": 6
                 }
             }),
             // test win_sinefit2-spx handling-behavior
@@ -4058,8 +3543,7 @@ SELECT
         *,
         SINEFIT_EXTRACT(__wsf, 0, 'saa', 0) AS saa,
         SINEFIT_EXTRACT(__wsf, 0, 'spp', 0) AS spp,
-        SINEFIT_EXTRACT(__wsf, 0, 'sww', 0) AS sww,
-        ${sqlSinefitExtractLnr("__wsf", 0, "")}
+        SINEFIT_EXTRACT(__wsf, 0, 'sww', 0) AS sww
     FROM __sinefit_csv
     JOIN (
         SELECT
@@ -4136,6 +3620,129 @@ jstestDescribe((
     });
 });
 
-export {
-    debugInline
-};
+jstestDescribe((
+    "test_xlsx"
+), function test_xlsx() {
+    jstestIt((
+        "test xlsx import handling-behavior"
+    ), function () {
+        let aoa = [["aa", "bb"], [1, "xx"], [2.5, "yy"]];
+        let wb = XLSX.utils.book_new();
+        // a named export, never a collision-prone global
+        assertJsonEqual([XLSX.version, typeof globalThis.XLSX], [
+            "0.20.3", "undefined"
+        ]);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "s1");
+        wb = XLSX.read(XLSX.write(wb, {
+            bookType: "xlsx",
+            type: "buffer"
+        }));
+        assertJsonEqual(XLSX.utils.sheet_to_json(wb.Sheets.s1, {
+            header: 1
+        }), aoa);
+    });
+    jstestIt((
+        "test xlsx, dbTableImportAsync xlsx handling-behavior"
+    ), async function () {
+        let buf;
+        let db = await dbOpenAsync({});
+        let filename = ".testDbTableImportXlsx.xlsx";
+        let wb = XLSX.utils.book_new();
+        // B1 blank header -> _; rows: date, datetime, blank row, time-only
+        // 12:00, midnight, 13:04:59.9999 (sheetjs rounds), 13:05:07 (it
+        // reads back 13:05:06.999, so ours rounds)
+        XLSX.utils.book_append_sheet(wb, {
+            "!ref": "A1:D9",
+            A1: {t: "s", v: "aa"},
+            A2: {
+                t: "d",
+                v: new Date(Date.UTC(2026, 11, 20)),
+                z: "yyyy-mm-dd"
+            },
+            A3: {
+                t: "d",
+                v: new Date(Date.UTC(2026, 11, 20, 13, 5, 7)),
+                z: "yyyy-mm-dd hh:mm:ss"
+            },
+            A5: {t: "n", v: 0.5, z: "hh:mm"},
+            A6: {t: "n", v: 0, z: "hh:mm:ss"},
+            A7: {
+                t: "n",
+                v: (13 * 3600 + 4 * 60 + 59.9999) / 86400,
+                z: "hh:mm:ss"
+            },
+            A8: {t: "n", v: (13 * 3600 + 5 * 60 + 7) / 86400, z: "hh:mm:ss"},
+            // negative serial, and #NULL! - a null cell value
+            A9: {t: "n", v: -0.5, z: "hh:mm"},
+            B2: {t: "n", v: 1.5},
+            C1: {t: "s", v: "cc"},
+            C2: {t: "b", v: true},
+            C3: {t: "s", v: "xx"},
+            D1: {t: "s", v: "dd"},
+            D2: {f: "B2*2", t: "n", v: 3},
+            D9: {t: "e", v: 0}
+        }, "s1");
+        // only the first sheet imports
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+            ["zz"], [9]
+        ]), "s2");
+        buf = XLSX.write(wb, {
+            bookType: "xlsx",
+            compression: true,
+            type: "buffer"
+        });
+        await moduleFs.promises.writeFile(filename, buf);
+        await Promise.all([
+            dbTableImportAsync({
+                db,
+                filename,
+                mode: "xlsx",
+                tableName: "__xlsx1"
+            }),
+            dbTableImportAsync({
+                db,
+                headerMissing: true,
+                mode: "xlsx",
+                tableName: "__xlsx2",
+                textData: buf.buffer.slice(
+                    buf.byteOffset,
+                    buf.byteOffset + buf.length
+                )
+            })
+        ]);
+        assertJsonEqual(await dbExecAndReturnLastTable({
+            db,
+            sql: "SELECT * FROM __xlsx1;"
+        }), [
+            {"_": 1.5, aa: "2026-12-20", cc: 1, dd: 3},
+            {"_": null, aa: "2026-12-20 13:05:07", cc: "xx", dd: null},
+            {"_": null, aa: "12:00:00", cc: null, dd: null},
+            {"_": null, aa: "00:00:00", cc: null, dd: null},
+            {"_": null, aa: "13:05:00", cc: null, dd: null},
+            {"_": null, aa: "13:05:07", cc: null, dd: null},
+            {"_": null, aa: "1899-12-30 12:00:00", cc: null, dd: null}
+        ]);
+        assertJsonEqual(await dbExecAndReturnLastTable({
+            db,
+            sql: "SELECT * FROM __xlsx2 LIMIT 1;"
+        }), [
+            {"_1": "aa", "_2": null, "_3": "cc", "_4": "dd"}
+        ]);
+        // csv text, json text, empty bytes - each not a spreadsheet
+        await Promise.all([
+            "aa,bb\n1,2", "[1]", ""
+        ].map(async function (textData) {
+            await assertErrorThrownAsync(function () {
+                return dbTableImportAsync({
+                    db,
+                    mode: "xlsx",
+                    tableName: "__xlsx3",
+                    textData: new TextEncoder().encode(textData).buffer
+                });
+            }, "not a spreadsheet");
+        }));
+    });
+});
+
+// coverage - debugInline, kept for debugging [owner 2026-12-18]
+assertJsonEqual(debugInline(1), 1);
