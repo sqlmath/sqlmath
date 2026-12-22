@@ -492,10 +492,6 @@ await Promise.all([
 <span class="apidocCodeCommentSpan">
 // This function will run child_process.spawn as a promise, with stdout and
 // stderr inherited, and throw on a nonzero exitCode.
-// r2 2026-12-18: the assert moved here; configure's caller dropped it.
-// REVIEWED 2026-12-18 r1: modeCapture, its pipes and the reject-on-exitCode
-// arm cut; no caller read stdout or stderr, and ciBuildExt's assert on the
-// build exitCode was unreachable while a nonzero exit rejected first.
 
 </span>    let exitCode;
     if (modeDebug) {
@@ -617,7 +613,7 @@ jstestIt((
 // 1048576 rows.
 // REVIEWED 2026-12-20 squash, LEAVE AS IS: a round trip drops a NULL row of a
 // 1-column tsv and an all-NULL xlsx row, and trailing NULL cells shorten an
-// xlsx row. The importers skip blank lines and blank rows, by ruling.
+// xlsx row. The tsv, xlsx importers skip blank lines, rows, by ruling.
     switch (mode) {
     // objects - byte-identical to the browser's old dbtableSaveJson
     case "json":
@@ -650,7 +646,7 @@ jstestIt((
             type: "array"
         }));
     }
-/...
+...
 }
 </pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
@@ -695,7 +691,7 @@ jstestIt((
 // Owner rulings 2026-12-19/20, as pandas does unless noted: first sheet by
 // position, its own range; stored values, formulas their cached value, merged
 // cells top-left only; blanks NULL (csv gives ""); blank rows skipped; dates
-// ISO text, a time-only cell its time; booleans 1, 0.
+// ISO text, a time-only cell its time; booleans 1, 0 once imported, true here.
 // REVIEWED 2026-12-20, LEAVE AS IS: no sheet arg (pandas has sheet_name);
 // cells wider than the header drop, as csv (pandas adds Unnamed); a 1904-system
 // time-only cell keeps 1904-01-01; a formula with no cached value is NULL; no
@@ -705,25 +701,28 @@ jstestIt((
 // serial 60, Excel's 1900-02-29, is sheetjs's per format; 23:59:59.9 rounds
 // to 1900-01-01.
 //
-// https://tools.ietf.org/html/rfc4180#section-2
-// Definition of the CSV Format
-// While there are various specifications and implementations for the
-// CSV format (for ex. [4], [5], [6] and [7]), there is no formal
-// specification in existence, which allows for a wide variety of
-// interpretations of CSV files.  This section documents the format that
-// seems to be followed by most implementations:
-//
-// 1.  Each record is located on a separate line, delimited by a line
-//     break (CRLF).  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx CRLF
-//
-// 2.  The last record in the file may or may not have an ending line
-//     break.  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx
-//
-// 3.  There maybe an optional header line appearin...
+// https://tools.ietf.org/html/rfc4180#section-2 rules:
+// 1. one record per line, CRLF-delimited; 2. the last line break is optional
+// 4. fields split on commas; spaces are part of a field
+// 5. a field may be double-quoted; 6. and must be, to hold CRLF, quote, comma
+// 7. a quote inside a quoted field is escaped by doubling it
+    let colList;
+    let match;
+    let quote;
+    let rgx;
+    let row;
+    let rowList;
+    let rowidList;
+    let val;
+    switch (mode) {
+    case "json":
+        rowList = JSON.parse(csv);
+        break;
+    case "tsv":
+        rowList = [];
+        // [^\n\r] - . also splits at U+2028, unlike python [r4 2026-12-18]
+        // no trimEnd - it cut the last row's empty cells [r7 2026-12-18]
+     ...
 }
 </pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
@@ -984,11 +983,13 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
 | Feature | Node.js | Python |
 |---------|---------|--------|
 | Async vs sync api | **async only:** `result = await <span class="apidocCodeKeywordSpan">dbExecAsync</span>({...})` | **sync only:** `result = db_exec(...)` |
-| Connection pooling | ✅ `db = await dbOpenAsync({threadCount: 4, ...})` | ❌ `db = db_open(...)` |
 | Type hints | N/A | ❌ Not yet |
 | Context manager | N/A | ❌ `with db_open()` not supported |
 
 &gt; **Note:** The Python wrapper is a work in progress. Contributions welcome!
+
+
+&lt;br&gt;&lt;br&gt;
 ...</pre></li>
 
 <li>
@@ -1080,7 +1081,7 @@ jstestIt((
     modeSave = 0
 }) {
 <span class="apidocCodeCommentSpan">
-// This function will load &lt;filename&gt; to &lt;db&gt;.
+// This function will load &lt;filename&gt; to &lt;db&gt;, or save &lt;db&gt; if &lt;modeSave&gt;.
 
 </span>    let filename2;
     async function _dbFileLoad() {
@@ -1202,7 +1203,7 @@ await dbExecAsync({
 </li>
 <li>Description and source-code:<pre class="apidocCodePre">async function dbNoopAsync(...argList) {
 <span class="apidocCodeCommentSpan">
-// This function will do nothing except return &lt;argList&gt;.
+// This function will do nothing except return [&lt;baton&gt;, ...&lt;argList&gt;].
 
 </span>    return await dbCallAsync(
         jsbatonCreate("_dbNoop"),
@@ -1244,13 +1245,7 @@ await dbExecAsync({
 <span class="apidocCodeCommentSpan">
 // This function will open and return sqlite-database-connection &lt;db&gt;.
 
-</span>// int sqlite3_open_v2(
-//   const char *filename,   /* Database filename (UTF-8) */
-//   sqlite3 **ppDb,         /* OUT: SQLite db handle */
-//   int flags,              /* Flags */
-//   const char *zVfs        /* Name of VFS module to use */
-// );
-    // r2 2026-12-18: one handle; threadCount and its round-robin pool had
+</span>    // r2 2026-12-18: one handle; threadCount and its round-robin pool had
     // no caller. ptrBox is shared with the finalizer, which must not hold db.
     let db = {busy: 0, filename};
     let ptr;
@@ -1260,7 +1255,7 @@ await dbExecAsync({
         [
             // 0. const char *filename,   Database filename (UTF-8)
             filename,
-            // 1. sqlite3 **ppDb,         OUT: SQLite db handle
+            // 1. unused - c returns the db handle in argv[0]
             undefined,
             // 2. int flags,              Flags
             SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
@@ -1287,25 +1282,29 @@ await dbExecAsync({
                 sql: "SELECT LGBM_DLOPEN(?);"
             });
             DB_STATE.lgbm = true;
-        // r1 2026-12-18: reject handler covers only a missing...
-}
-</pre></li>
+        // r1 2026-12-18: reject handler covers only a missing lib, so a
+        // failing LGBM_DLOPEN surfaces here, as in the python mirror
+        }, noop);
+        await DB_STATE.init;
+    }
+    return db;
+}</pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
-# Platform Notes
+```shell
+npm install sqlmath
+```
 
-The JavaScript (Node.js) binding is more mature than Python. Key differences:
+```javascript
+import { dbOpenAsync, dbExecAsync, dbCloseAsync } from "sqlmath";
 
-| Feature | Node.js | Python |
-|---------|---------|--------|
-| Async vs sync api | **async only:** `result = await dbExecAsync({...})` | **sync only:** `result = db_exec(...)` |
-| Connection pooling | ✅ `db = await <span class="apidocCodeKeywordSpan">dbOpenAsync</span>({threadCount: 4, ...})` | ❌ `db = db_open(...)` |
-| Type hints | N/A | ❌ Not yet |
-| Context manager | N/A | ❌ `with db_open()` not supported |
+const db = await <span class="apidocCodeKeywordSpan">dbOpenAsync</span>({ filename: ":memory:" });
 
-&gt; **Note:** The Python wrapper is a work in progress. Contributions welcome!
-
-
-&lt;br&gt;&lt;br&gt;
+await dbExecAsync({
+db,
+sql: `
+    CREATE TABLE prices (symbol TEXT, price REAL);
+    INSERT INTO prices VALUES ('AAPL', 150.0), ('GOOGL', 140.0), ('MSFT', 380.0);
+`
 ...</pre></li>
 
 <li>
@@ -1331,7 +1330,7 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
     textData
 }) {
 // This function will create table from imported csv/json/tsv/xlsx &lt;textData&gt;,
-// parsed by csvToListofList.
+// parsed by csvToListofList; mode omitted = csv, was json [2026-12-20].
     let colList;
     let rowList;
     let tmp;
@@ -1739,9 +1738,7 @@ async function sqlmathInit() {
 <span class="apidocCodeCommentSpan">
 // This function will init sqlmath web-worker.
 
-</span>// Feature-detect browser.
-
-    let Worker = globalThis.Worker;
+</span>    let Worker = globalThis.Worker;
     IS_BROWSER = true;
     if (modeTest) {
         Worker = function () {
