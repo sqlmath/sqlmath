@@ -290,8 +290,8 @@ async function demoTradebot() {
 // this function will run demo-tradebot
     let tmp;
     let tradebotState;
-    // any failure up to tradebot_state returns falsy - init falls back to
-    // demoDefault; REVIEWED: a truncated file shows "malformed", rare
+    // any failure up to tradebot_state returns falsy - a load with no ?demo=
+    // runs demoDefault; REVIEWED: a truncated file shows "malformed", rare
     try {
         tmp = await fetch(`.tradebot_public.sqlite?aa=${Date.now()}`);
         if (tmp.status !== 200) {
@@ -1035,7 +1035,7 @@ async function init() {
             }
             modeDemo = undefined;
             await DB_INIT;
-            // false if its db failed to load - init then renders anyway
+            // falsy if its db failed to load - init then renders anyway
             isDemoDone = await (
                 val === "demoDefault"
                 ? demoDefault()
@@ -1075,7 +1075,7 @@ async function init() {
         case "sqlDb":
             modeDemo = undefined;
             // uiTryCatch shows a failed fetch in the error panel, and never
-            // rejects, so init still runs the editor
+            // rejects, so init still renders
             DB_INIT = uiTryCatch(async function () {
                 let res;
                 res = await fetch(val);
@@ -1109,8 +1109,6 @@ async function init() {
         return;
     }
     if (!modeDemo) {
-        // failed load - skip the run, whose first step would fade out the
-        // load error after ~0.5s, leaving an empty app and no explanation
         if (await DB_INIT === false || isScriptFailed) {
             // render without onDbExec, which would fade the error - import
             // needs DB_MAIN.dbtableList, which only uiRenderDb sets
@@ -1533,9 +1531,8 @@ DELETE FROM ${baton.dbtableFullname}
                     col.replace((/\W/g), "_").replace((/^\d/), "_$&") || "_"
                 );
             }).reduce(function (list, col) {
-                // dedupe against every name produced so far - "名前" and
-                // "住所" both became "__", a csv round-trip repeats "rowid",
-                // and a suffix can itself collide, e.g. a, a, a_2
+                // dedupe against every name produced so far, as a suffix can
+                // itself collide, e.g. a, a, a_2
                 let ii = 1;
                 let name = col;
                 // case-insensitive, as sql names are: Total_Count, total_count
@@ -1567,7 +1564,6 @@ DELETE FROM ${baton.dbtableFullname}
                     `INSERT INTO __sqlite_table_01 VALUES (` +
                     rowList.map(function (val) {
                         // type by value, not by COLUMNTYPE, a column aggregate:
-                        // a mixed text/integer column crashed .replace, and
                         // one blob exported every text value as NULL
                         switch (typeof val) {
                         case "number":
@@ -1594,10 +1590,7 @@ DELETE FROM ${baton.dbtableFullname}
 async function onDbExec({
     modeTryCatch
 }) {
-// this function will
-// 1. exec sql-command in webworker
-// 2. save query-result
-// 3. ui-render sql-queries to html
+// this function will exec the editor sql, save its results and ui-render them
     let dbqueryList;
     if (!modeTryCatch) {
         // its baton may name a result table this run re-creates [r15]
@@ -1614,7 +1607,7 @@ async function onDbExec({
         return;
     }
     uiFadeOut(document.querySelector("#errorPanel1"));
-    // 3. ui-render in finally - also after a failed script or save, as the
+    // ui-render in finally - also after a failed script or save, as the
     // chart and query tables are gone
     try {
         // clear panels before the drop, keeping their height - a scroll mid-run
@@ -1655,13 +1648,13 @@ SELECT
             });
         }));
         // REVIEWED r30: ints past 2^53 land TEXT in result_NN
-        // 1. exec sql-command in webworker
+        // exec sql-command in webworker
         dbqueryList = await dbExecAsync({
             db: DB_MAIN,
             responseType: "list",
             sql: UI_EDITOR.getValue()
         });
-        // 2. save query-result
+        // save query-result
         await Promise.all(dbqueryList.map(async function (rowList, ii) {
             let colList = rowList.shift().map(function (col, ii) {
                 return `value->>${ii} AS ${sqlIdQuote(col)}`;
@@ -1699,9 +1692,8 @@ async function onDbcrudExec({
     const crudBaton = UI_CRUD_BATON;
     let sql;
     if (!modeTryCatch) {
-        // queue like onDbExec; a double ctrl+enter or ok ran the crud sql
-        // twice, e.g. 2 rows inserted - a run skips once its modal closed,
-        // or was closed and reopened, else it ran unconfirmed sql
+        // queue like onDbExec; a run skips once its modal closed, or was
+        // closed and reopened, else it ran unconfirmed sql
         DB_EXEC_CHAIN = DB_EXEC_CHAIN.then(function () {
             if (
                 UI_CRUD.style.visibility !== "visible" ||
@@ -2027,8 +2019,7 @@ function svgAnimate(elem, attrDict, mode) {
                 }
                 elem.setAttribute("d", fxnow);
                 return;
-            // height, translateX, translateY, width, x, y - svgAnimate throws
-            // on any other key
+            // a number - svgAnimate throws on any other key
             default:
                 if (!isDone) {
                     fxnow = fxbeg + fxprg * (fxend - fxbeg);
@@ -2200,7 +2191,7 @@ function uiFadeOut(elem) {
 }
 
 async function uiRenderDb() {
-// this function will render #dbtableList1
+// this function will render toc and all table lists, and close detached dbs
     let dbList;
     // built aside, swapped in with the DOM - a right-click mid-render must
     // still match the old DOM [r16]
@@ -2338,8 +2329,7 @@ PRAGMA ${dbName}.table_xinfo(${dbtableName});
         });
         tmp.forEach(function (rowList) {
             let row0 = rowList[0];
-            // REVIEWED r40, KEPT: unshown that dbExecAsync never yields
-            // an empty result set
+            // REVIEWED r40, KEPT: dead, as dbExec emits no 0-row table
             if (!row0) {
                 return;
             }
@@ -2348,10 +2338,9 @@ PRAGMA ${dbName}.table_xinfo(${dbtableName});
                 baton.rowCount = row0.rowcount;
                 return;
             }
-            // the second result set [r37] is table_xinfo, not table_info,
-            // which skips generated columns that SELECT * returns - headers
-            // sat over the wrong cells. hidden 1 is a vtable hidden column,
-            // which SELECT * omits; hidden 2, 3 is generated, not writable
+            // table_xinfo, not table_info, which skips generated columns.
+            // hidden 1 is a vtable hidden column, which SELECT * omits;
+            // hidden 2, 3 is generated, not writable
             rowList.forEach(function ({
                 hidden,
                 name
@@ -2464,8 +2453,7 @@ async function uiTryCatch(func, ...argList) {
         return false;
     } finally {
         // keep the spinner up >= 500ms, but never block the caller on it -
-        // awaiting it here made a ?sqlDb= load render 500ms late, as init
-        // awaits DB_INIT, which is a uiTryCatch [2026-11-09]
+        // awaiting it here made a ?sqlDb= load render 500ms late
         waitAsync(500).then(function () {
             UI_LOADING_COUNTER -= 1;
             if (UI_LOADING_COUNTER === 0) {
@@ -2762,7 +2750,7 @@ SELECT
     let ytransWidth;
     function axistickCreate(isXaxis, tickx) {
     // this function will create <elemGridline>, <elemTick>, <elemTicklabel>
-    // at given <tickx> in <axis>
+    // at given <tickx>, on the x axis if <isXaxis>
         let elemTick;
         let elemTicklabel;
         let elemTspan;
@@ -2823,11 +2811,9 @@ SELECT
     }
     function graphAnimate(elemGraph, dpath) {
     // this function will draw line <elemGraph> at its final position <dpath>,
-    // then animate an svg-transform from the previous axis-scale.
-    // svgAnimate cannot tween "d" when the vertex-count changes, which it
-    // does on every zoom since offscreen points are dropped, so the line
-    // snapped while its dots slid. Each pixel is affine in the axis-scale
-    // [ax, bx, ay, by], so tweening the scale moves line and dots together.
+    // then tween an svg-transform from the previous axis-scale, so line and
+    // dots move together - svgAnimate cannot tween "d" when the vertex-count
+    // changes, as on every zoom, since offscreen points are dropped
         const affineBeg = elemGraph.fx_affine;
         const affineEnd = [
             xtransOffset - xtransWidth * xaxisMin,
@@ -2903,9 +2889,8 @@ SELECT
             ), 16);
             break;
         case "unixepochToTimeutc":
-            // a tick printed time only, so a 1-month axis had no date - tick
-            // "19 Dec 13:05:00", seconds for buysell fills [r44], tooltip
-            // unchanged [r43]
+            // tick "19 Dec 13:05:00" - a date for the 1-month axis, seconds for
+            // buysell fills [r43, r44]
             num = new Date(num * 1000).toUTCString();
             num = (
                 modeTick
@@ -2920,10 +2905,9 @@ SELECT
     // this function will handle touchscreen <evt> on canvas-area:
     // 1-finger horizontal drag pans, 1-finger vertical drag scrolls page,
     // 2-finger pinch zooms around the pinch-center
-        // every finger on this chart - targetTouches only counts fingers
-        // that began on the same svg element, so a pinch from a line and
-        // blank plot area read as a jumpy 1-finger pan
-        // read once - a read per finger forced a layout per finger per move
+        // every finger on this chart - targetTouches misses one that began on
+        // another svg element, so a pinch panned. read once, as a read per
+        // finger forced a layout per finger per move
         const canvasLeft = elemCanvasFixed.getBoundingClientRect().left;
         const fingerList = Array.from(evt.touches).filter(function ({
             target
@@ -3086,10 +3070,8 @@ SELECT
         // get closest-series-point to mouse as pointHovered - the table holds
         // 0..plotWidth only, so outside the plot it is undefined [r40]
         pointObj = xpixelToPointDictHovered[mouseX];
-        // REVIEWED r38: isHidden is load-bearing - after hide-all, the redraw
-        // leaves the hover table on a hidden series [r37 comment was wrong]
-        // REVIEWED r39, KEPT: resetting the table in redraw does not cover a
-        // hide whose redraw is still pending
+        // REVIEWED r38, r39, KEPT: isHidden is load-bearing - redraw resets the
+        // table, but a hide whose redraw is still pending is not covered
         if (
             !pointObj ||
             pointObj === pointHovered ||
@@ -3338,9 +3320,7 @@ SELECT
         // floor 1 - a hidden 0-size canvas put NaN ticks in the svg [r36]
         plotHeight = Math.max(1, canvasHeight - plotTop - 32);
         plotWidth = Math.max(1, canvasWidth - 64);
-        //
         // calculate axisMax, axisMin - start
-        //
         [
             true, false
         ].forEach(function (isXaxis) {
@@ -3354,9 +3334,6 @@ SELECT
             let tickxList;
             let tickxMax;
             let tickxMin;
-            //
-            // if isXaxis, then calculate xaxismax, xaxismin
-            //
             if (isXaxis) {
                 axisMax = Math.min(xdataMax, xzoomMax ?? xdataMax);
                 axisMin = Math.max(xdataMin, xzoomMin ?? xdataMin);
@@ -3372,9 +3349,6 @@ SELECT
                 axisMax += 0.02 * (axisMax - axisMin);
                 axisMin -= 0.02 * (axisMax - axisMin);
             }
-            //
-            // if not isXaxis, then calculate yaxisMax, yaxisMin
-            //
             // if isBarchart, then make sure yaxis is visible - REVIEWED r36,
             // KEPT: its pad plus floor adds a tick below 0; a fix adds a branch
             if (!isXaxis && isBarchart) {
@@ -3391,10 +3365,8 @@ SELECT
                 if (isXaxis || series.isHidden) {
                     return;
                 }
-                // crop to [xaxisMin - dxx/2, xaxisMax + dxx/2], so a visible
-                // edge point is autoscaled and an invisible one is not; one
-                // O(n) pass, as the redraw point loop is O(n) anyway [r35,
-                // was r19 fast paths]; skip Infinity - it made axes NaN
+                // crop to [xaxisMin - dxx/2, xaxisMax + dxx/2], so only shown
+                // points autoscale; skip Infinity - it made axes NaN
                 ydata.forEach(function (yval, ii) {
                     if (
                         xlo <= xdata[ii] &&
@@ -3415,9 +3387,7 @@ SELECT
                 axisMin -= 0.01 * Math.abs(axisMin) || 1;
                 axisMax = 2 * axisMax - axisMin;
             }
-            //
             // add/remove elemGridline, elemTick, elemTicklabel
-            //
             // calculate tickInterval
             tickInterval = (
                 isXaxis
@@ -3500,9 +3470,7 @@ SELECT
                 elemTick.elemTicklabel?.remove();
                 delete tickxDict[tickx];
             });
-            //
             // re-calculate plotLeft, plotWidth
-            //
             if (!isXaxis) {
                 plotLeft = 0;
                 tickxList.forEach(function (tickx) {
@@ -3523,23 +3491,16 @@ SELECT
                 yaxisMin = axisMin;
             }
         });
-        //
         // calculate axisMax, axisMin - end
-        //
-        //
         // calculate xtransOffset, xtransWidth, ytransWidth
-        //
         xtransWidth = plotWidth / (xaxisMax - xaxisMin + xdataDxx);
         xtransOffset = xtransWidth * 0.5 * xdataDxx;
         ytransWidth = plotHeight / (yaxisMax - yaxisMin);
-        //
         // calculate plotbarMargin, plotbarYaxis
         plotbarMargin = Math.max(2, 0.24 * xtransWidth * xdataDxx);
         plotbarYaxis = yaxisTranslate(0);
-        //
         // update crop-area for
         // elemCrosshairList, elemMousetrackerList, elemSeriesList
-        //
         // cancel the startup clip tween, else it ends at the old plotWidth
         svgAnimateCancel(elemClip.firstElementChild);
         svgAttrSet(elemClip.firstElementChild, {
@@ -3554,9 +3515,7 @@ SELECT
                 transform: `translate(${plotLeft},${plotTop})`
             });
         });
-        //
         // redraw elemGridline, elemTick, elemTicklabel - start
-        //
         [
             Object.entries(xaxistickDict),
             Object.entries(yaxistickDict)
@@ -3632,12 +3591,8 @@ SELECT
                 });
             }
         });
-        //
         // redraw elemGridline, elemTick, elemTicklabel - end
-        //
-        //
         // redraw seriesList - start
-        //
         seriesList.forEach(function (series) {
             // read once - graphAnimate updates it only after this loop
             const affine = series.elemGraph?.fx_affine;
@@ -3664,10 +3619,8 @@ SELECT
                 xviewMin = Math.min(xviewMin, -affine[0] / affine[1]);
             }
             // redraw pointListSeries
-            // optimization - with many points, e.g. 5 years daily, animating
-            // every marker made zoom and pan sluggish (~14k svg paths for 11
-            // series), so hide markers that are offscreen or within 8px (x) of
-            // the previous shown marker, and skip their animation
+            // ~14k markers, e.g. 11 series x 5 years, made zoom, pan sluggish:
+            // hide, unanimated, any offscreen or within 8px x of the last shown
             pointListSeries.forEach(function (pointObj, ii) {
                 let barY;
                 let {
@@ -3809,9 +3762,7 @@ SELECT
         elemCrosshairList.children[0].setAttribute("visibility", "hidden");
         elemCrosshairList.children[1].setAttribute("visibility", "hidden");
         elemTooltip.setAttribute("visibility", "hidden");
-        //
         // redraw seriesList - end
-        //
     }
     // uichartRedraw - end
     function uichartResize() {
@@ -3835,10 +3786,8 @@ SELECT
         if (!series || series.isDummy) {
             return;
         }
-        // re-shown line: cancel its tween and drop fx_affine, so it draws
-        // fresh at the current zoom; hide every marker via pointVisibleSet
-        // while still hidden - a flag-only hide skipped the dom write and
-        // left ghost markers at stale pixels
+        // re-shown line: draw it fresh at the current zoom; hide markers via
+        // pointVisibleSet while still hidden - a flag-only hide left ghosts
         if (!modeHide && series.isHidden && series.elemGraph) {
             svgAnimateCancel(series.elemGraph);
             delete series.elemGraph.fx_affine;
@@ -3877,7 +3826,7 @@ SELECT
     // this function will translate <xval> to xpixel position on chart
         return xtransOffset + xtransWidth * (xval - xaxisMin);
     }
-    // REVIEWED r17: bars sharing an x map to the last series
+    // REVIEWED r17: bars sharing an x split: left of it first, right last
     function xpixelToPointDictCreate(pointList) {
     // this function will create dict mapping <xpixel> to nearest point in
     // <pointList> along xaxis
@@ -3946,10 +3895,8 @@ SELECT
     // this function will translate <yval> to ypixel position on chart
         return plotHeight - ytransWidth * (yval - yaxisMin);
     }
-    //
     // uichartCreate - start
-    //
-    // Resize the box and re-align all aligned elements
+    // size the svg to its container
     svgAttrSet(elemCanvasFixed, {
         height: canvasHeight,
         width: canvasWidth
@@ -4138,9 +4085,7 @@ SELECT
     return Object.assign(uichart, {
         uichartResize
     });
-    //
     // uichartCreate - end
-    //
 }
 
 async function uitableAjax(baton, {
@@ -4222,7 +4167,7 @@ async function uitableAjax(baton, {
         ) {
             return;
         }
-        // Do the uitable redraw based on the calculated start point
+        // center the fetched page on the view
         baton.rowOffset = Math.max(0, Math.round(
             viewRowBeg + 0.5 * UI_VIEW_SIZE - 0.5 * UI_PAGE_SIZE
         ));

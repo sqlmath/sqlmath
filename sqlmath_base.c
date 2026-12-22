@@ -134,8 +134,7 @@ file sqlmath_h - start
 
 // This function will, if lgbm_dlopen() was never called, error instead of
 // calling a NULL function-pointer, which segfaults [2026-11-29].
-// return, not goto catch_error: 3 cleanups free through LGBM pointers still
-// NULL [review 2026-11-30]; every site asserts before allocating.
+// return, not goto: one site has no catch_error, so assert before allocating.
 // r2 2026-12-18: test the LAST pointer LGBM_dlsym() sets (sqlmath_base.h),
 // not lgbm_library - a non-lgbm lib or a load in progress leaves it NULL.
 #define LGBM_ASSERT_DLOPEN() \
@@ -479,28 +478,23 @@ file sqlmath_base - start
 // REVIEWED 2026-12-18 review loop r29, fresh read, LOW-only: macros, scalars,
 // str99, gzip, glue. KEPT: *_EXTRACT read the index as 32-bit (2^32 wraps);
 // CASTTEXTOREMPTY(blob) stops at NUL; gzip "NULL" message on empty input;
-// gzip ignores trailing bytes; WSF_XX/YY(ii) unparenthesized. test.mjs: SQUARED
-// at -1, RANDOM1 mean.
+// gzip ignores trailing bytes; WSF_XX/YY(ii) unparenthesized.
 // REVIEWED 2026-12-18 review loop r28, js-to-c boundary, LOW-only: ~40
 // betadog call shapes correct. KEPT: sparse bindList shifts binds; empty view
 // binds NULL; mid-text blank line is a row; NUL cuts sql; json import > 2^53
-// rounds; a 0-row last statement returns an earlier table. test.mjs FIXED:
-// SQUARED, RANDOM1, gzip magic were unpinned.
+// rounds; a 0-row last statement returns an earlier table.
 // REVIEWED 2026-12-18 review loop r27, IDATE family, LOW-only: 4,000 random
 // rows vs Date.UTC and 66 edge cases, 0 off. KEPT: Feb 31 passes a non-YMD
 // modifier unnormalized (sqlite gate); ms rounding; 8-digit IDATEADD truncates.
-// test.mjs KEPT: lgbm feature_importances unpinned (feeds a_ml_frnk, which
-// decides nothing); dbExecProfile output unasserted (stderr diagnostic).
+// test.mjs KEPT: lgbm feature_importances unpinned (feeds a_ml_frnk, whose top
+// row betadog ftrRemove drops); dbExecProfile output unasserted (stderr).
 // REVIEWED 2026-12-18 review loop r26, sine stage, LOW-only. KEPT: a tick
 // leaving a frozen window leaves vyy ~6e-16 > 0, so saa ~1e-8 passes isnormal
 // and predict_cos fits noise until resync; a 1e-9*|myy| floor does not guard
 // betadog's near-zero pcli, dvwi, dmci, which are never frozen; a real floor
 // needs a new field.
-// REVIEWED 2026-12-18 review loop r25: r24 resync verified for its 1 caller;
-// 269,820-row frozen-input fuzz, |lxy| <= 1; FIXED vyy clamp; no dead code.
-// REVIEWED 2026-12-18 review loop r24, numeric: 20k-row random walk near 500
-// within 5e-10 of two-pass; FIXED resync mean (frozen y gave |lxy| 3.4).
-// KEPT: quantile2 (1-f)*a + f*b 1 ulp outside on ties, q 0.25/0.75 exact.
+// REVIEWED 2026-12-18 review loop r24, KEPT: quantile2 (1-f)*a + f*b 1 ulp
+// outside on ties, q 0.25/0.75 exact.
 // REVIEWED 2026-12-18 review loop r23, LOW-only: 150 forced mid-scan aborts
 // per aggregate, RSS flat; async baton lifetime, one-db concurrency and
 // close-while-busy clean. KEPT: trainfromtable_final training on an aborted
@@ -510,28 +504,24 @@ file sqlmath_base - start
 // REVIEWED 2026-12-18 review loop r20, REJECTED: cutting doublewinAggpush's
 // realloc memset - unread today (grep), but it keeps any future read past
 // nbody a reproducible 0, not garbage. KEPT: or_prev's unused return.
-// REVIEWED 2026-12-18 review loop r19: win_sinefit2 dblwin->ncol store CUT
-// (step-local ncol); Doublewin.ncol now lgbm trainfromtable only. KEPT: the
-// RC macro; sinefit_extract's lower-bound size check (pre-r16 blobs are
-// rebuilt each taskStep1; never hot-swap the addon mid-session).
-// REVIEWED 2026-12-18 review loop r18: quantile2 ncol CUT (nhead / 2);
-// dbExec char runs merged. KEPT: coinflip2 step and inverse decode
+// REVIEWED 2026-12-18 review loop r19, KEPT: Doublewin.ncol, lgbm only; the RC
+// macro; sinefit_extract's lower-bound size check (pre-r16 blobs are rebuilt
+// each taskStep1; never hot-swap the addon mid-session).
+// REVIEWED 2026-12-18 review loop r18, KEPT: coinflip2 step and inverse decode
 // duplication; quantile2 leading NULL as 0 (or_prev by design); trainfromtable
 // SetField leak (unreachable, r1); dbDlopen intptr_t (no 32-bit build).
-// test.mjs KEPT: dbBind and dbNoop duplicate rows (test.py mirror parity,
-// python loop later); dbTableXxx smoke imports (see owner note).
-// REVIEWED 2026-12-18 review loop r17: STR99_RESULT_ERROR's empty-str99
-// arm CUT - str99ResultBlob already gives NULL. KEPT: doubleSign's ternary;
-// the bindByKey prefix loop.
+// test.mjs KEPT: dbBind and dbNoop duplicate rows (test.py mirror parity);
+// dbTableXxx smoke imports.
+// REVIEWED 2026-12-18 review loop r17, KEPT: doubleSign's ternary; the
+// bindByKey prefix loop.
 // REVIEWED 2026-12-18 review loop r15, KEPT: doublearray_jsonto at %!.15g
 // (golden 15-digit text hides cross-compiler last-bit drift; betadog
 // unused); nnn=2 sine on rounding noise
 // (outside every reader); predict_cos 1 on a failed fit (NOT NULL readers);
 // the vxx guard terms in winSinefitSnr.
-// REVIEWED 2026-12-18 review loop r14, KEPT: dbOpen leaks the handle a failed
-// open returns; dbFileLoad reads pInMemory errcode without its mutex (a
-// concurrent exec unshown); SppPick tmp/rr scope and spp2 fmod (exact-value
-// lock); window-mode vrr form (vrr CUT r16).
+// REVIEWED 2026-12-18 review loop r14, KEPT: dbFileLoad reads pInMemory errcode
+// without its mutex (a concurrent exec unshown); SppPick tmp/rr scope and spp2
+// fmod (exact-value lock).
 // REVIEWED 2026-12-18 review loop r12, KEPT: the SRC_SQLITE_BASE_C2 #undef
 // guard and SQLITE_MAX_FUNCTION_ARG #ifndef; idate's implied range terms;
 // commented-out debug fprintfs; refitlast trusting columns 1+ nnn (IEEE only).
@@ -559,14 +549,10 @@ file sqlmath_base - start
 // message (code is right); AggLgbmPredict.result[256] (betadog models are
 // binary or regression); PyBaton re-init leak (constructed once each).
 // REVIEWED 2026-12-18 review loop r3, KEPT: roundorzero's +0.5 cast (a
-// rounding change on 2^-53 ties, not worth the risk); refitlast's
-// blob0 == NULL before the size check (message only); unchecked bufi (js
-// and py bound it); gzip_compress of x'' errors (nothing compresses empty).
-// REVIEWED 2026-12-18 review loop r2, KEPT: the blob0 == NULL checks
-// (zeroblob expansion can OOM); the lgbm param-copy dedupe loop; idate's
-// else-if chain - a struct table is mangled by indent's -bfde run. CHANGED:
-// stdev is aggregate-only, LGBM_ASSERT_DLOPEN tests the last dlsym, python
-// memoryview arg is "y*iy*", refitlast checks wbb before malloc.
+// rounding change on 2^-53 ties, not worth the risk); unchecked bufi (js and
+// py bound it); gzip_compress of x'' errors (nothing compresses empty).
+// REVIEWED 2026-12-18 review loop r2, KEPT: two lgbm param copies, not a loop;
+// idate's else-if chain - a struct table is mangled by indent's -bfde run.
 // REVIEWED 2026-12-18 review loop r1, KEPT: trueAlways() (silences a
 // constant-condition warning in DOUBLEWIN_AGGREGATE_CONTEXT); lgbm eval
 // print (the only train-progress readout, eval_step); helpers with one
@@ -575,8 +561,7 @@ file sqlmath_base - start
 // if (1) scopes in winSinefitSnr; jspromiseCreate's one-work-item guard
 // (its resets were not traced); sinefit keys gyy, lyy, mxe (test.mjs
 // asserts them), predict_cnr (CHANGELOG cites it). LEAVE: dbOpen and
-// LGBM_DatasetSetField leaks, each fix +1 branch. CUT: sha256, coinflip
-// biasmax, biastail, moe95, stdev; sinefit grr; trainfromtable reference.
+// LGBM_DatasetSetField leaks, each fix +1 branch.
 static inline int trueAlways(
 ) {
     return 1;
@@ -821,7 +806,7 @@ SQLMATH_API void dbExec(
     while (1) {
         errcode = sqlite3_prepare_v2(db, zSql, -1, &pStmt, &zTmp);
         JSBATON_ASSERT_OK();
-        // NULL exactly when only whitespace or comments remain
+        // NULL when only whitespace, comments or semicolons remain
         // [r3 2026-12-18, was a whitespace skip plus a NUL test]
         if (pStmt == NULL) {
             break;
@@ -990,24 +975,9 @@ SQLMATH_API void dbExec(
 SQLMATH_API void dbFileLoad(
     Jsbaton * baton
 ) {
-// This function will load/save <zFilename> to/from <db>.
-/*
-** https://www.sqlite.org/backup.html
-** This function is used to load the contents of a database file on disk
-** into the "main" database of open database connection pInMemory, or
-** to save the current contents of the database opened by pInMemory into
-** a database file on disk. pInMemory is probably an in-memory database,
-** but this function will also work fine if it is not.
-**
-** Parameter zFilename points to a nul-terminated string containing the
-** name of the database file on disk to load from or save to. If parameter
-** isSave is non-zero, then the contents of the file zFilename are
-** overwritten with the contents of the database opened by pInMemory. If
-** parameter isSave is zero, then the contents of the database opened by
-** pInMemory are replaced by data loaded from the file zFilename.
-**
-** An error code is reported through <baton> by JSBATON_ASSERT_OK().
-*/
+// This function will load/save <zFilename> to/from <pInMemory>.
+// https://www.sqlite.org/backup.html - <isSave> overwrites file <zFilename>
+// with <pInMemory>, else the file replaces <pInMemory>; errors go to <baton>.
     sqlite3 *db = NULL;
     sqlite3 *pInMemory = (sqlite3 *) baton->argv[0];
     const char *zFilename = jsbatonGetString(baton, 1);
@@ -1017,28 +987,12 @@ SQLMATH_API void dbFileLoad(
     sqlite3_backup *pBackup;    /* Backup object used to copy data */
     sqlite3 *pTo;               /* Database to copy to (pFile or pInMemory) */
     sqlite3 *pFrom;             /* Database to copy from (pFile or pInMemory) */
-    /* Open the database file identified by zFilename. */
     errcode = sqlite3_open(zFilename, &pFile);
     if (errcode == SQLITE_OK) {
-        /* If this is a 'load' operation (isSave==0), then data is copied
-         ** from the database file just opened to database pInMemory.
-         ** Otherwise, if this is a 'save' operation (isSave==1), then data
-         ** is copied from pInMemory to pFile.  Set the variables pFrom and
-         ** pTo accordingly. */
         pFrom = (isSave ? pInMemory : pFile);
         pTo = (isSave ? pFile : pInMemory);
-        /* Set up the backup procedure to copy from the "main" database of
-         ** connection pFrom to the main database of connection pTo.
-         ** If something goes wrong, pBackup will be set to NULL and an error
-         ** code and message left in connection pTo.
-         **
-         ** If the backup object is successfully created, call backup_step()
-         ** to copy data from pFrom to pTo. Then call backup_finish()
-         ** to release resources associated with the pBackup object.  If an
-         ** error occurred, then an error code and message will be left in
-         ** connection pTo. If no error occurred, then the error code belonging
-         ** to pTo is set to SQLITE_OK.
-         */
+        /* Every error, a failed init (NULL pBackup) included, lands on pTo,
+         ** whose code is SQLITE_OK after a clean copy. */
         pBackup = sqlite3_backup_init(pTo, "main", pFrom, "main");
         if (pBackup) {
             (void) sqlite3_backup_step(pBackup, -1);
@@ -1046,7 +1000,6 @@ SQLMATH_API void dbFileLoad(
         }
         errcode = sqlite3_errcode(pTo);
     }
-    /* Close the database connection opened on database file zFilename. */
     (void) sqlite3_close(pFile);
     JSBATON_ASSERT_OK();
   catch_error:
@@ -1486,7 +1439,7 @@ SQLMATH_FUNC static void sql1_doublearray_extract_func(
     sqlite3_value ** argv
 ) {
 // This function will extract double-value <xx> from <argv>[0]
-// at position <argv>[ii]. If <xx> is not finite, then return NULL.
+// at position <argv>[1]. If <xx> is not finite, then return NULL.
     UNUSED_PARAMETER(argc);
     const int ii = sqlite3_value_int(argv[1]);
     // blob before bytes - a zeroblob that fails to expand on oom then
@@ -1639,14 +1592,11 @@ SQLMATH_FUNC static void sql1_gzip_uncompress_func(
     }
     strm.avail_in = (uLong) gzip_len;
     strm.next_in = (uint8_t *) gzip_buf;
-    // Allocate the initial output buffer
     src_buf = sqlite3_malloc(src_len);
     if (!src_buf) {
         goto catch_error;
     }
     do {
-        // Set up the output buffer for the next decompression step.
-        // `total_out` is the total bytes decompressed so far.
         strm.avail_out = (uLong) src_len - strm.total_out;
         strm.next_out = src_buf + strm.total_out;
         errcode = inflate(&strm, Z_NO_FLUSH);
@@ -1655,7 +1605,6 @@ SQLMATH_FUNC static void sql1_gzip_uncompress_func(
                 "gzip_uncompress - inflate() failed - %d", errcode);
             goto cleanup;
         }
-        // If the output buffer is full, reallocate to double its capacity.
         if (strm.avail_out == 0 && errcode != Z_STREAM_END) {
             src_len = src_len * 2;
             if (SIZEOF_BLOB_MAX < src_len) {    // Check for overflow
@@ -2097,7 +2046,7 @@ SQLMATH_FUNC static void sql2_columntype_step(
     int argc,
     sqlite3_value ** argv
 ) {
-// This function will return columntype for given <column>.
+// This function will fold one row's type into the type of the column.
     UNUSED_PARAMETER(argc);
     // agg - init
     SQLITE3_AGGREGATE_CONTEXT(AggColumntype);
@@ -2287,7 +2236,7 @@ typedef struct AggLgbmPredict {
 SQLMATH_FUNC static void sql3_lgbm_predictfortable_value(
     sqlite3_context * context
 ) {
-// This function will make prediction for sql-table from <model_str>.
+// This function will return the prediction of the last row stepped.
     // agg - init
     SQLITE3_AGGREGATE_CONTEXT(AggLgbmPredict);
     // agg - null-case
@@ -2301,7 +2250,7 @@ SQLMATH_FUNC static void sql3_lgbm_predictfortable_value(
 SQLMATH_FUNC static void sql3_lgbm_predictfortable_final(
     sqlite3_context * context
 ) {
-// This function will make prediction for sql-table from <model_str>.
+// This function will return the last prediction and free the booster.
     int errcode = 0;
     // agg - value
     sql3_lgbm_predictfortable_value(context);
@@ -2419,7 +2368,7 @@ static void sql2_stdev_step(
     int argc,
     sqlite3_value ** argv
 ) {
-// This function will aggregate elements and calculate sample-stdev.
+// This function will add one row to the running mean and variance.
     UNUSED_PARAMETER(argc);
     // agg - init
     SQLITE3_AGGREGATE_CONTEXT(AggStdev);
@@ -2439,17 +2388,13 @@ static void sql2_stdev_step(
 // FOLLOWING-FRAME [measured 2026-11-10]: correct on shrinking frames,
 // because inverse decrements the counts that value reads.
 // INPUT ENCODING - each column takes ONE value, whose SIGN alone drives
-// nflip, nhead, nstreak, ntail, outcome exactly as it always has.
-// nhithead, nhittail and key 'biasba50' need a SECOND bit per row - was
-// the flip called CORRECTLY - so they read a 4-state code the caller
-// builds as SIGN(outcome) * (1 + hit):
-//     +2 head-hit  +1 head-miss  0 excluded  -1 tail-miss  -2 tail-hit
-// Sign stays the OUTCOME class, so nhead and ntail ARE the two class
-// denominators balanced-accuracy divides by.
-// A column fed a RAW value (a price return, say) still yields correct
-// nflip, nhead, nstreak, ntail, outcome - but its nhithead, nhittail and
-// biasba50 are MEANINGLESS, the magnitude carrying no hit-bit. Do not
-// read those three off such a column.
+// nhead, nstreak, ntail, outcome. nhithead, nhittail and 'biasba50'
+// need a SECOND bit per row - was the flip called CORRECTLY - a 4-state code
+// the caller builds as SIGN(outcome) * (1 + hit):
+// +2 head-hit  +1 head-miss  0 tie: nflip, streak 0  -1 tail-miss  -2 tail-hit
+// so nhead and ntail ARE the class denominators balanced-accuracy divides by.
+// A column fed a RAW value (a price return, say) carries no hit-bit: do not
+// read nhithead, nhittail or biasba50 off it.
 typedef struct WinCoinflip {
     double nflip;               // number of coin-flips
     double nhead;               // number of coin-flips landing on head
@@ -2464,7 +2409,7 @@ static const int WIN_COINFLIP_N = sizeof(WinCoinflip) / sizeof(double);
 SQLMATH_FUNC static void sql3_win_coinflip2_value(
     sqlite3_context * context
 ) {
-// This function will count coin-flips; coinflip_extract derives each bias.
+// This function will return the coin-flip counts of the current frame.
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
     // dblwin - result
@@ -2475,7 +2420,7 @@ SQLMATH_FUNC static void sql3_win_coinflip2_value(
 SQLMATH_FUNC static void sql3_win_coinflip2_final(
     sqlite3_context * context
 ) {
-// This function will count coin-flips; coinflip_extract derives each bias.
+// This function will return the coin-flip counts, then free the aggregate.
     // dblwin - value
     sql3_win_coinflip2_value(context);
     // dblwin - init
@@ -2489,7 +2434,7 @@ SQLMATH_FUNC static void sql3_win_coinflip2_inverse(
     int argc,
     sqlite3_value ** argv
 ) {
-// This function will count coin-flips; coinflip_extract derives each bias.
+// This function will drop the oldest coin-flip of each column from the counts.
     // dblwin - init
     const int ncol = argc;
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
@@ -2594,13 +2539,9 @@ SQLMATH_FUNC static void sql1_coinflip_extract_func(
             return;
         }
     }
-    // balanced-accuracy less the 0.5 a zero-skill caller scores - the
-    // MEAN of the head-hit-rate and the tail-hit-rate, so each class
-    // weighs the same however lopsided the panel is. Reads the 4-state
-    // input code documented at WinCoinflip; NULL until BOTH classes are
-    // non-empty, 0.0/0.0 being NaN and result_double_or_null mapping
-    // that to NULL. Fraction like every bias* key, NOT points - the 50
-    // names the pts convention, it is not the scale.
+    // balanced-accuracy less the 0.5 of a zero-skill caller; input code at
+    // WinCoinflip. NULL until BOTH classes are non-empty (0.0/0.0 is NaN).
+    // Fraction like every bias* key, NOT points - 50 names the pts convention.
     if (strcmp(key, "biasba50") == 0) {
         sqlite3_result_double_or_null(context, (        //
                 0.5 * (         //
@@ -2630,7 +2571,7 @@ SQLMATH_FUNC static void sql3_win_quantile2_inverse(
     int argc,
     sqlite3_value ** argv
 ) {
-// This function will calculate running quantile.
+// This function will drop the oldest value from each sorted column.
     UNUSED_PARAMETER(argv);
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
@@ -2711,7 +2652,7 @@ SQLMATH_FUNC static void sql3_win_quantile2_step(
 SQLMATH_FUNC static void sql3_win_quantile2_value(
     sqlite3_context * context
 ) {
-// This function will calculate running quantile.
+// This function will return the quantiles the last step cached.
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
     // nhead = 2 * ncol, set at alloc; 0 on an empty frame [r18]
@@ -2726,7 +2667,7 @@ SQLMATH_FUNC static void sql3_win_quantile2_value(
 SQLMATH_FUNC static void sql3_win_quantile2_final(
     sqlite3_context * context
 ) {
-// This function will calculate running quantile.
+// This function will return the cached quantiles, then free the aggregate.
     // dblwin - value
     sql3_win_quantile2_value(context);
     // dblwin - init
@@ -2738,10 +2679,8 @@ SQLMATH_FUNC static void sql3_win_quantile2_final(
 // SQLMATH_FUNC sql3_win_quantile2_func - end
 
 // SQLMATH_FUNC sql3_win_sinefit2_func - start
-// FOLLOWING-FRAME LIMIT [measured 2026-11-10, deferred]: inverse only
-// flags the oldest value for the next step to replace, so a frame ending
-// "k FOLLOWING" (k > 0) returns a stale result on its last k rows.
-// Correct on frames ending at CURRENT ROW - all betadog uses.
+// FOLLOWING-FRAME LIMIT [measured 2026-11-10, deferred], as win_quantile2:
+// inverse only flags the oldest value for the next step to replace.
 #define WIN_SINEFIT_WSF_XX(ii) (xxyy[ii + 0])
 #define WIN_SINEFIT_WSF_YY(ii) (xxyy[ii + 1])
 // residual against the CURRENT window line - laa, lbb in scope [r15]
@@ -2777,8 +2716,6 @@ typedef struct WinSinefit {
     double yyb;                 // y-current
 } WinSinefit;
 static const int WIN_SINEFIT_N = sizeof(WinSinefit) / sizeof(double);
-// r16 2026-12-18 [owner go]: 2, was 3 - the stored insertion-time residual
-// and its mrr, vrr, rra went dead once the sine fit current-line residuals.
 static const int WIN_SINEFIT_STEP = 2;
 
 static void winSinefitLnr(
@@ -2850,13 +2787,9 @@ static void winSinefitLnrFull(
     const int nbody,
     const int ncol
 ) {
-// This function will recompute mxx, myy, vxx, vyy, vxy from
-// scratch off the full window-buffer <xxyy>. The incremental swap-update
-// in winSinefitLnr() (subtracting the outgoing point, adding the incoming
-// one) accumulates floating-point error over long streams because it
-// repeatedly differences near-equal magnitudes. This function is O(window
-// size) instead of O(1), so call it periodically (e.g. once per full
-// window-rotation, see caller) rather than on every step.
+// This function will recompute mxx, myy, vxx, vyy, vxy from scratch off
+// <xxyy>, since winSinefitLnr()'s swap-update drifts by differencing near-equal
+// magnitudes. O(window size), so the caller runs it once per window-rotation.
     // the one caller runs after an inverse, so nnn >= 1
     const double invn0 = 1.0 / wsf->nnn;
     // r24 2026-12-18 [owner standing go]: mean as an offset from the first
@@ -2901,12 +2834,9 @@ static double winSinefitSppPick(
 ) {
 // This function will offset <sppOut> by pi if root of derivative is maxima
 // instead of minima, and return the raw sum of squared residuals of the phase
-// kept - the quantity gauss-newton minimises; the sine has no intercept, so a
-// centered sum would credit a free 6th parameter.
-// r1 2026-12-18: was two byte-identical blocks in winSinefitSnr.
-// r13 2026-12-18 [owner go]: was a welford update with a fixed 1/nnn step, an
-// EMA-centered sum that is neither raw nor centered; on 6,279 prod
-// a_ml_train_i fits the raw pick moved 24 phases (9 by pi), see +8.9% mean.
+// kept, as gauss-newton minimises; a centered sum would credit a free 6th
+// parameter, as the sine has no intercept. r13 2026-12-18 [owner go]: was an
+// EMA-centered sum; raw moved 24 of 6,279 prod phases (9 by pi), see +8.9%.
     const double spp = *sppOut;
     double tmp = 0;
     const double spp2 = fmod(spp + MATH_PI, 2 * MATH_PI);
@@ -2938,10 +2868,8 @@ static void winSinefitSnr(
     // declare var0
     const double nnn = nbody / (ncol * WIN_SINEFIT_STEP);
     const double invn0 = 1.0 / nnn;
-    // r15 2026-12-18 [owner go]: the sine fits yy - (current line), via
-    // WIN_SINEFIT_WSF_RC; it fitted the stored per-point rr column (cut
-    // r16), each point's residual against the line at its arrival (corr
-    // 0.70 median to the current one, sd 1.18x).
+    // r15 2026-12-18 [owner go]: the sine fits WIN_SINEFIT_WSF_RC, not each
+    // point's residual at its arrival (corr 0.70 median to it, sd 1.18x).
     const double laa = wsf->laa;
     const double lbb = wsf->lbb;
     double inva = 0;
@@ -2967,19 +2895,8 @@ static void winSinefitSnr(
         double sumxz = 0;
         double sumyy = 0;
         double sumyz = 0;
-        // szz  ~ sin(sww*tt + spp)
-        // szz  ~ sbb*sxx + scc*syy
-        // sbb  = sin(spp)
-        // scc  = cos(spp)
-        // sxx  = cos(sww*tt)
-        // syy  = sin(sww*tt)
-        // rr   = szz - sbb*sxx - scc*syy
-        // gb   = d/db[z-b*x-c*y]^2 = -2*x*(z - b*x - c*y)
-        // gc   = d/dc[z-b*x-c*y]^2 = -2*y*(z - b*x - c*y)
-        // invp = 1/(sum(xx)*sum(yy) - sum(xy)^2)
-        // sbb  = invp*(sum(yy)*sum(xz) - sum(xy)*sum(yz))
-        // scc  = invp*(sum(xx)*sum(yz) - sum(xy)*sum(xz))
-        // spp  = atan2(sbb, scc)
+        // least-squares fit szz ~ sbb*sxx + scc*syy, where sbb = sin(spp) and
+        // scc = cos(spp); atan2 needs only their ratio, so 1/det is dropped
         for (int ii = 0; ii < nbody; ii += ncol * WIN_SINEFIT_STEP) {
             tmp = sww * WIN_SINEFIT_WSF_XX(ii);
             const double sxx = cos(tmp);
@@ -3008,10 +2925,6 @@ static void winSinefitSnr(
         double hpp = 0;         // hessian ddr/dpdp
         double hpw = 0;         // hessian ddr/dpdw
         double hww = 0;         // hessian ddr/dwdw
-        // yy   ~ saa*sin(sww*tt + spp)
-        // cost = cos(sww*tt + spp)
-        // sint = sin(sww*tt + spp)
-        // rr   = yy/saa - sint
         // gp   =     d/dp[y-sin(w*t+p)]^2 = 2*(        0 - cost*rr)
         // gw   =     d/dw[y-sin(w*t+p)]^2 = 2*(        0 - cost*rr)*tt
         // hpp  = d^2/dpdp[y-sin(w*t+p)]^2 = 2*(cost*cost + sint*rr)
@@ -3035,13 +2948,6 @@ static void winSinefitSnr(
         }
         // [hpp hpw][dp] = [gp]
         // [hpw hww][dw] = [gw]
-        // [dp] = 1 /    [ hww -hpw][gp]
-        // [dw] =  / det [-hpw  hpp][gw]
-        // det  = hpp*hww - hpw*hpw
-        // dp   = 1/det*( hww*gp - hpw*gw)
-        // dw   = 1/det*(-hpw*gp + hpp*gw)
-        // spp  = spp - dp
-        // sww  = sww - dw
         const double det = hpp * hww - hpw * hpw;
         const double invd = 1.0 / det;
         if (                    //
@@ -3058,11 +2964,9 @@ static void winSinefitSnr(
         const double vrr1 =
             winSinefitSppPick(xxyy, nbody, ncol, laa, lbb, saa, sww,
             &spp);
-        // see is BIASED HIGH, not unbiased at nnn-5: saa stays at its
-        // sqrt(2)*sd guess, never refit, so a mis-phased sine adds ~saa^2/2 a
-        // point. Monte-carlo r14 2026-12-18, pure noise: E[see^2]/sigma^2 =
-        // 1.49/1.58/1.74 at nnn 42/64/252. betadog reads no see. vrr1 is a
-        // raw sum, never negative; nnn <= 5 -> NAN -> sqlite NULL.
+        // see is BIASED HIGH: saa stays a sqrt(2)*sd guess, so a mis-phased
+        // sine adds ~saa^2/2 a point. Monte-carlo r14 2026-12-18, noise only:
+        // E[see^2]/sigma^2 1.49/1.58/1.74 at nnn 42/64/252. betadog: unread.
         wsf->see = (nnn > 5 ? sqrt(vrr1 / (nnn - 5)) : NAN);
     }
     // Canonicalize sww >= 0: sin(-w*t+p) == -sin(w*t-p).
@@ -3095,9 +2999,7 @@ static void winSinefitSnr(
 SQLMATH_FUNC static void sql3_win_sinefit2_value(
     sqlite3_context * context
 ) {
-// This function will calculate running simple-linear-regression
-// and sine-regression as:
-//     yy = laa + lbb*xx + saa*sin(sww*xx + spp)
+// This function will return the last fit.
     // dblwin - init
     DOUBLEWIN_AGGREGATE_CONTEXT(0);
     const WinSinefit *wsf = (WinSinefit *) dblwin_head;
@@ -3113,9 +3015,7 @@ SQLMATH_FUNC static void sql3_win_sinefit2_value(
 SQLMATH_FUNC static void sql3_win_sinefit2_final(
     sqlite3_context * context
 ) {
-// This function will calculate running simple-linear-regression
-// and sine-regression as:
-//     yy = laa + lbb*xx + saa*sin(sww*xx + spp)
+// This function will return the last fit, then free the aggregate.
     // dblwin - value
     sql3_win_sinefit2_value(context);
     // dblwin - init
@@ -3298,9 +3198,7 @@ SQLMATH_FUNC static void sql1_sinefit_extract_func(
             (wsf->yyb - wsf->myy) * sqrt((wsf->nnn - 1) / wsf->vyy));
         return;
     }
-    // linest y-stderr. dof = nnn-2: the lnr stage estimates laa and lbb.
-    // NOTE: at nnn <= 2 this yields NULL rather than 0 - two points fit a
-    // line exactly, so the error is undefined, not zero.
+    // linest y-stderr, dof nnn-2 (laa, lbb); NULL at nnn <= 2, undefined, not 0
     if (strcmp(key, "lee") == 0) {
         sqlite3_result_double_or_null(context, sqrt(    //
                 wsf->vyy        //
@@ -3466,10 +3364,9 @@ SQLMATH_FUNC static void sql1_sinefit_refitlast_func(
         WIN_SINEFIT_WSF_YY(wbb) = wsf->yyb;
         // fprintf(stderr, "wb=%d x=%f y=%f\n", (int) wbb, wsf->xxb, wsf->yyb);
         winSinefitLnr(wsf);
-        // sww is exactly 0 when the column was never sine-fit - either its
-        // modeSnr bit was clear in win_sinefit2, or the fit hit catch_nan.
-        // Skip it, so refitlast reproduces how the blob was built instead
-        // of cold-fitting a column nobody reads.
+        // sww is exactly 0 when its modeSnr bit was clear in win_sinefit2, or
+        // the last fit hit catch_nan. Skip the sine only: winSinefitLnr above
+        // still refits lxy and mee, which betadog reads off clear-bit columns.
         if (wsf->sww != 0) {
             winSinefitSnr(wsf, xxyy, nbody, ncol);
         }
@@ -3557,7 +3454,8 @@ static int napiAssertOk(
     int line,
     int errcode
 ) {
-// This function will assert <errcode> == napi_ok.
+// This function will assert <errcode> == napi_ok; 1 after a throw, so the
+// caller returns - 0 ran on with a NULL baton, a segfault [2026-12-22].
 // derived from https://github.com/nodejs/node-addon-api/blob/3.2.1/napi-inl.h
 // typedef struct {
 //   const char* error_message;
@@ -3584,7 +3482,7 @@ static int napiAssertOk(
         errcode = napi_get_and_clear_last_exception(env, &val);
         NAPI_ASSERT_FATAL(errcode == 0, "napi_get_and_clear_last_exception");
         napi_throw(env, val);
-        return errcode;
+        return 1;
     }
     snprintf(errbuf, sizeof(errbuf),    //
         "%s\n    at %s (%s:%d)",        //
@@ -3594,7 +3492,7 @@ static int napiAssertOk(
         func, file, line);
     errcode = napi_throw_error(env, NULL, errbuf);
     NAPI_ASSERT_FATAL(errcode == 0, "napi_throw_error");
-    return errcode;
+    return 1;
 }
 
 
@@ -3625,11 +3523,9 @@ static napi_value jsbatonStealCbuffer(
     napi_env env,
     napi_callback_info info
 ) {
-// This function will copy c-buffer from <baton> at <bufi> to a string,
-// and free it.
-// r3 2026-12-18: the arraybuffer mode had no consumer; cut. argv[2], once
-// modestr, is still parsed and ignored, so js and a prebuilt addon of either
-// age agree on the arity - a change broke every query on a stale addon.
+// This function will copy c-buffer from <baton> at <bufi> to a string, and
+// free it. argv[2], once modestr, is parsed and ignored [r3 2026-12-18], so
+// js and an addon of either age agree on arity - a change broke every query.
     napi_value result = NULL;
     // init argv, baton
     NAPI_PARSE_ARGV(jsbatonStealCbuffer, 3);
@@ -3683,8 +3579,6 @@ static void jspromiseResolve(
     NAPI_ASSERT_FATAL(refcount == 0, "memory leak");
     errcode = napi_delete_reference(env, ref);
     NAPI_ASSERT_FATAL(errcode == 0, "napi_delete_reference");
-    // Resolve or reject the promise associated with the deferred depending on
-    // whether the asynchronous action succeeded.
     if (jsbatonGetErrmsg(baton)[0] != '\x00') {
         // create error
         errcode =
@@ -3738,16 +3632,12 @@ static napi_value jspromiseCreate(
         1,                      // uint32_t initial_refcount
         (napi_ref *) & baton->napi_argv);       // napi_ref* result
     NAPI_ASSERT_OK();
-    // Create a deferred promise which we will resolve at the completion of the
-    // work.
     errcode =
         napi_create_promise(env, (napi_deferred *) & (baton->napi_deferred),
         &promise);
     NAPI_ASSERT_OK();
     //
     // Execute dbCall() inside nodejs-promise.
-    // Create an async work item, passing in the addon data, which will give the
-    // worker thread access to the above-created deferred promise.
     errcode = napi_create_async_work(env,       // napi_env env,
         NULL,                   // napi_value async_resource,
         argv[2],                // napi_value async_resource_name,
@@ -3799,7 +3689,7 @@ napi_value napi_module_sqlmath_init(
 }
 
 NAPI_MODULE(NODE_GYP_MODULE_NAME, napi_module_sqlmath_init);
-#endif                          // SQLMATH_NODEJS_C2
+#endif                          // SRC_SQLMATH_NODEJS_C2
 /*
 file sqlmath_nodejs - end
 */
@@ -3879,13 +3769,11 @@ static int Pybaton_init(
         return -1;
     }
     PybatonStruct *self2 = (PybatonStruct *) self;
-    // Allocate the persistent memory in C-land.
     self2->buf = sqlite3_malloc64(len);
     if (self2->buf == NULL) {
         PyErr_NoMemory();
         return -1;
     }
-    // Zero-initialize for safety.
     memset(self2->buf, 0, len);
     self2->len = len;
     return 0;
@@ -3912,10 +3800,8 @@ static PyObject *pybatonStealCbuffer(
     PyObject * self,
     PyObject * args
 ) {
-// This function will copy sqlite-buffer from <baton> at <bufi> to a str,
-// and free it.
-// r3 2026-12-18: the buffer mode had no consumer; cut. The ignored 3rd arg
-// keeps the arity, as in jsbatonStealCbuffer.
+// This function will copy sqlite-buffer from <baton> at <bufi> to a str, and
+// free it. The ignored 3rd arg keeps the arity, as in jsbatonStealCbuffer.
     UNUSED_PARAMETER(self);
     // init baton, bufi
     int bufi = 0;
@@ -3930,7 +3816,7 @@ static PyObject *pybatonStealCbuffer(
         (char *) sqlite_buf->buf,       //
         sqlite_buf->len,        //
         "utf-8",                //
-        // replace, as node's TextDecoder - invalid utf-8 raised
+        // replace, as napi_create_string_utf8 - invalid utf-8 raised
         "replace");
     sqlite3_free((void *) sqlite_buf->buf);
     sqlite_buf->buf = 0;

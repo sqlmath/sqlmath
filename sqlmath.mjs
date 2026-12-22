@@ -155,10 +155,6 @@ async function childProcessSpawn2(command, args, {
 
 // This function will run child_process.spawn as a promise, with stdout and
 // stderr inherited, and throw on a nonzero exitCode.
-// r2 2026-12-18: the assert moved here; configure's caller dropped it.
-// REVIEWED 2026-12-18 r1: modeCapture, its pipes and the reject-on-exitCode
-// arm cut; no caller read stdout or stderr, and ciBuildExt's assert on the
-// build exitCode was unreachable while a nonzero exit rejected first.
 
     let exitCode;
     if (modeDebug) {
@@ -359,7 +355,7 @@ function csvFromListofList({
 // 1048576 rows.
 // REVIEWED 2026-12-20 squash, LEAVE AS IS: a round trip drops a NULL row of a
 // 1-column tsv and an all-NULL xlsx row, and trailing NULL cells shorten an
-// xlsx row. The importers skip blank lines and blank rows, by ruling.
+// xlsx row. The tsv, xlsx importers skip blank lines, rows, by ruling.
     switch (mode) {
     // objects - byte-identical to the browser's old dbtableSaveJson
     case "json":
@@ -392,8 +388,6 @@ function csvFromListofList({
             type: "array"
         }));
     }
-// r2 2026-12-18: per-cell quoting; the json-text replace chain leaked
-// escapes such as tab as literal "\t".
 // NULL -> empty cell, "" -> quoted, as sqlite3 -csv and postgres COPY
 // [owner 2026-12-18]; join() writes undefined as "".
     return [colList, ...rowList].map(function (row) {
@@ -422,7 +416,7 @@ function csvToListofList({
 // Owner rulings 2026-12-19/20, as pandas does unless noted: first sheet by
 // position, its own range; stored values, formulas their cached value, merged
 // cells top-left only; blanks NULL (csv gives ""); blank rows skipped; dates
-// ISO text, a time-only cell its time; booleans 1, 0.
+// ISO text, a time-only cell its time; booleans 1, 0 once imported, true here.
 // REVIEWED 2026-12-20, LEAVE AS IS: no sheet arg (pandas has sheet_name);
 // cells wider than the header drop, as csv (pandas adds Unnamed); a 1904-system
 // time-only cell keeps 1904-01-01; a formula with no cached value is NULL; no
@@ -432,59 +426,11 @@ function csvToListofList({
 // serial 60, Excel's 1900-02-29, is sheetjs's per format; 23:59:59.9 rounds
 // to 1900-01-01.
 //
-// https://tools.ietf.org/html/rfc4180#section-2
-// Definition of the CSV Format
-// While there are various specifications and implementations for the
-// CSV format (for ex. [4], [5], [6] and [7]), there is no formal
-// specification in existence, which allows for a wide variety of
-// interpretations of CSV files.  This section documents the format that
-// seems to be followed by most implementations:
-//
-// 1.  Each record is located on a separate line, delimited by a line
-//     break (CRLF).  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx CRLF
-//
-// 2.  The last record in the file may or may not have an ending line
-//     break.  For example:
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx
-//
-// 3.  There maybe an optional header line appearing as the first line
-//     of the file with the same format as normal record lines.  This
-//     header will contain names corresponding to the fields in the file
-//     and should contain the same number of fields as the records in
-//     the rest of the file (the presence or absence of the header line
-//     should be indicated via the optional "header" parameter of this
-//     MIME type).  For example:
-//     field_name,field_name,field_name CRLF
-//     aaa,bbb,ccc CRLF
-//     zzz,yyy,xxx CRLF
-//
-// 4.  Within the header and each record, there may be one or more
-//     fields, separated by commas.  Each line should contain the same
-//     number of fields throughout the file.  Spaces are considered part
-//     of a field and should not be ignored.  The last field in the
-//     record must not be followed by a comma.  For example:
-//     aaa,bbb,ccc
-//
-// 5.  Each field may or may not be enclosed in double quotes (however
-//     some programs, such as Microsoft Excel, do not use double quotes
-//     at all).  If fields are not enclosed with double quotes, then
-//     double quotes may not appear inside the fields.  For example:
-//     "aaa","bbb","ccc" CRLF
-//     zzz,yyy,xxx
-//
-// 6.  Fields containing line breaks (CRLF), double quotes, and commas
-//     should be enclosed in double-quotes.  For example:
-//     "aaa","b CRLF
-//     bb","ccc" CRLF
-//     zzz,yyy,xxx
-//
-// 7.  If double-quotes are used to enclose fields, then a double-quote
-//     appearing inside a field must be escaped by preceding it with
-//     another double quote.  For example:
-//     "aaa","b""bb","ccc"
+// https://tools.ietf.org/html/rfc4180#section-2 rules:
+// 1. one record per line, CRLF-delimited; 2. the last line break is optional
+// 4. fields split on commas; spaces are part of a field
+// 5. a field may be double-quoted; 6. and must be, to hold CRLF, quote, comma
+// 7. a quote inside a quoted field is escaped by doubling it
     let colList;
     let match;
     let quote;
@@ -563,9 +509,8 @@ function csvToListofList({
         val = "";
         while (true) {
             match = rgx.exec(csv);
-            // csv ends in "\n", so no match leaves row empty unless a quote
-            // is open. r1 2026-12-18: was a TypeError on match[1], or a
-            // silent [].
+            // no match leaves row empty, as csv ends in "\n", unless a quote
+            // is open
             if (!match) {
                 assertOrThrow(!quote, "csvToListofList - unterminated quote");
                 break;
@@ -573,9 +518,7 @@ function csvToListofList({
             // build val; rfc numbers refer to the header above
             val += match[1];
             if (match[2] === "\"") {
-                // rfc 5 and 7 - a quote right after a closing quote is literal
-                // r2 2026-12-18: was a "" token, dropped outside a quote, so
-                // a cell starting with a quote lost it
+                // rfc 5, 7 - a quote right after a closing quote is literal
                 val += (
                     (quote === false && !match[1])
                     ? "\""
@@ -665,7 +608,6 @@ async function dbCallAsync(baton, argList, mode, db) {
     let timeElapsed;
     // modeDbExec, modeDbFile - argList[0] is <db>; mark it busy.
     if (mode === "modeDbExec" || mode === "modeDbFile") {
-        // init db
         db = argList[0];
         assertOrThrow(
             db.busy >= 0,
@@ -675,9 +617,7 @@ async function dbCallAsync(baton, argList, mode, db) {
             db.ptrBox[0],
             `dbCallAsync - db is closed - ${db.filename}`
         );
-        // increment db.busy
         db.busy += 1;
-        // init profileObj
         if (DB_EXEC_PROFILE_MODE && mode === "modeDbExec") {
             profileStart = Date.now();
             sql = String(argList[1]);
@@ -701,7 +641,6 @@ async function dbCallAsync(baton, argList, mode, db) {
                 timeElapsed: 0
             };
             profileObj = DB_EXEC_PROFILE_DICT[sql];
-            // increment profileObj.busy
             profileObj.busy += 1;
             profileObj.count += 1;
         }
@@ -716,11 +655,8 @@ async function dbCallAsync(baton, argList, mode, db) {
                 db
             );
         } finally {
-            // decrement db.busy
             db.busy -= 1;
-            // update profileObj
             if (profileObj) {
-                // decrement profileObj.busy
                 profileObj.busy -= 1;
                 if (profileObj.busy === 0) {
                     profileObj.timeElapsed += Date.now() - profileStart;
@@ -1015,7 +951,7 @@ async function dbFileLoadAsync({
     modeSave = 0
 }) {
 
-// This function will load <filename> to <db>.
+// This function will load <filename> to <db>, or save <db> if <modeSave>.
 
     let filename2;
     async function _dbFileLoad() {
@@ -1084,7 +1020,7 @@ async function dbFileSaveAsync({
 
 async function dbNoopAsync(...argList) {
 
-// This function will do nothing except return <argList>.
+// This function will do nothing except return [<baton>, ...<argList>].
 
     return await dbCallAsync(
         jsbatonCreate("_dbNoop"),
@@ -1109,7 +1045,7 @@ async function dbOpenAsync({
         [
             // 0. const char *filename,   Database filename (UTF-8)
             filename,
-            // 1. sqlite3 **ppDb,         OUT: SQLite db handle
+            // 1. unused - c returns the db handle in argv[0]
             undefined,
             // 2. int flags,              Flags
             SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
@@ -1319,7 +1255,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
     let tmp;
     let vsize;
     let vtype;
-    // 10. 1.boolean
+    // 1.boolean
     if (val === 1 || val === 1n) {
         val = true;
     }
@@ -1328,11 +1264,8 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         ? "1." + typeof(val)
         : "0." + typeof(val)
     ) {
-    //  1. 0.bigint
     case "0.bigint":
-    //  2. 0.boolean
     case "0.boolean":
-    //  4. 0.number
     case "0.number":
         if (Number.isNaN(val)) {
             vtype = SQLITE_DATATYPE_NULL;
@@ -1342,49 +1275,37 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
         vtype = SQLITE_DATATYPE_INTEGER_0;
         vsize = 0;
         break;
-    //  3. 0.function
-    //  5. 0.object
     case "0.object":
-    //  7. 0.symbol
     case "0.symbol":
-    //  8. 0.undefined
     case "0.undefined":
-    // 11. 1.function
     case "1.function":
-    // 15. 1.symbol
     case "1.symbol":
-    // 16. 1.undefined
         vtype = SQLITE_DATATYPE_NULL;
         vsize = 0;
         break;
-    //  6. 0.string
     case "0.string":
         vtype = SQLITE_DATATYPE_TEXT_0;
         vsize = 0;
         break;
-    //  9. 1.bigint
     case "1.bigint":
         vtype = SQLITE_DATATYPE_INTEGER;
         vsize = 8;
         break;
-    // 10. 1.boolean
     case "1.boolean":
         vtype = SQLITE_DATATYPE_INTEGER_1;
         vsize = 0;
         break;
-    // 12. 1.number
     case "1.number":
         vtype = SQLITE_DATATYPE_FLOAT;
         vsize = 8;
         break;
-    // 14. 1.string
     case "1.string":
         val = new TextEncoder().encode(val);
         vtype = SQLITE_DATATYPE_TEXT;
         vsize = 4 + val.byteLength;
         break;
     default:
-        // 18. 1.externalbuffer
+        // 1.externalbuffer
         if (isExternalBuffer(val)) {
             assertOrThrow(
                 !IS_BROWSER,
@@ -1394,7 +1315,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
             vsize = 4;
             break;
         }
-        // 17. 1.buffer
+        // 1.buffer
         if (ArrayBuffer.isView(val)) {
             if (val.byteLength === 0) {
                 vtype = SQLITE_DATATYPE_NULL;
@@ -1405,7 +1326,7 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
             vsize = 4 + val.byteLength;
             break;
         }
-        // 13. 1.object
+        // 1.object
         val = new TextEncoder().encode(
             typeof val.toJSON === "function"
             ? val.toJSON()
@@ -1646,8 +1567,6 @@ function sqlmathWebworkerInit({
 
 // This function will init sqlmath web-worker.
 
-// Feature-detect browser.
-
     let Worker = globalThis.Worker;
     IS_BROWSER = true;
     if (modeTest) {
@@ -1701,17 +1620,13 @@ function waitAsync(timeout) {
     });
 }
 
-// REVIEWED 2026-12-18 r1: init runs once; the 3-state moduleFsInit, its
-// resolve list and the repeat-call guards existed only for coverage-hack calls.
 // OVERTURNED in part [owner 2026-12-18]: `|| cModule` and one repeat call
-// restored, so the browser early-return is covered.
+// stay, so the early return is covered; init otherwise runs once [r1].
 await sqlmathInit();
 sqlmathInit(); // coverage-hack
 
-// REVIEWED 2026-12-19 squash review, KEPT: zero-arg IDATEFROM() now errors
-// (base read argv[0] unguarded); a failed LGBM_DLOPEN rejects later opens;
-// an unterminated csv quote throws; test rows CASTREALORNULL(1e999), COPYBLOB
-// dropped, behaviour unchanged.
+// REVIEWED 2026-12-19 squash review, KEPT: a failed LGBM_DLOPEN rejects later
+// opens; an unterminated csv quote throws.
 // REVIEWED 2026-12-18 review loop r8, KEPT: a whole Number other than 0 and 1
 // binds REAL (2 -> "2.0" as text) - changing it is a behaviour change plus a
 // branch; dbFileLoadAsync of a missing file creates it (betadog_tos cold start
@@ -1727,24 +1642,15 @@ sqlmathInit(); // coverage-hack
 // REVIEWED 2026-12-18 review loop r2, KEPT: jsbatonSetValue's two blob
 // asserts (each arm computes vsize its own way); dbTableImportAsync's column
 // dedupe loop; filename and headerMissing (test convenience, owner's call);
-// dbExecProfile's output shape. CHANGED: csv quote and tab handling, spawn
-// asserts exitCode itself, one db handle (threadCount had no caller), the
-// dlopen promise is awaited by every open; arraybuffer responseType cut r3.
+// dbExecProfile's output shape.
 // REVIEWED 2026-12-18 review loop r1, KEPT: dbCallAsync's entry db.busy
 // check (rejects a non-db), its safe-integer assert (clear message past
 // 2^53), DB_STATE.lgbm (python's test reads its copy). LEAVE, owner's call:
 // the slow-postMessage log and its testTimeElapsed probe.
-// REVIEWED 2026-12-18 [owner "Fix 1-7"]: sqlmath's scope is betadog, the
-// tests proving sqlmath correct, and windebt-node's minimal imports (grep
-// its `from "./sqlmath.mjs"` before cutting an export); sqlmath/__init__.py
-// mirrors this api. KEPT for windebt-node: csvToListofList. r3 2026-12-18:
-// windebt imports 24 names across 7 files, not a minimal few - grep every
-// windebt-node.dev *.mjs before cutting any export.
-// CUT: assertNumericalEqual, listOrEmptyList, responseType "lastblob" (js,
-// py, c), 29 LGBM_ and SQLITE_OPEN_ consts, 5 internal-only exports; c sql
-// funcs lgbm_dataset*, lgbm_predictforfile, lgbm_trainfromfile,
-// lgbm_trainfromdataset, normalizewith*, sqrtwithsign, squaredwithsign.
-// KEPT for value round-trip tests: dbNoopAsync, jsbatonGetString,
+// REVIEWED 2026-12-18 [owner "Fix 1-7"]: sqlmath's scope is betadog, the tests
+// proving sqlmath correct, and windebt-node's imports - grep every
+// windebt-node.dev *.mjs before cutting an export; sqlmath/__init__.py mirrors
+// this api. KEPT for value round-trip tests: dbNoopAsync, jsbatonGetString,
 // jsbatonGetInt64, sql copyblob, doublearray_jsonfrom, doublearray_jsonto,
 // throwerror. KEPT for betadog: sqlmath_browser.mjs and wasm, the viewer of
 // .tradebot_public.sqlite. LEAVE AS IS, owner's call: the sqlmath shell exe.

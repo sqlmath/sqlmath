@@ -96,11 +96,9 @@ NAN = float("nan")
 # REVIEWED 2026-12-18 review loop r2, LEAVE: NaN in assert_json_equal;
 # SqlmathDb.filename; r3: json-mode header str() and integer-key order
 # differ from node (no branch-free fix); r4: strict csv vs node on a stray
-# quote mid-field (matching needs node's regex loop). CHANGED: strict csv,
-# ascii column names, tsv lines as node's, None-not-[] rowid_list, "i" string
-# offsets, CTAS always.
+# quote mid-field (matching needs node's regex loop).
 # REVIEWED 2026-12-18 review loop r1, KEPT: jsbaton_set_value's match
-# arms (mirror node's 31 cases), INFINITY, NAN, __version_info__. LEAVE:
+# arms (one per python type), INFINITY, NAN, __version_info__. LEAVE:
 # node-only api (dbExecProfile, csvFromListofList, fs*UnlessTest, ...);
 # porting adds code test.py alone would call.
 class SqlmathDb:
@@ -297,28 +295,19 @@ def db_file_save(
 
 
 def db_noop(*arglist):
-    """This function will do nothing except return <arglist>."""
+    """This function will do nothing except return [<baton>]."""
     return db_call(jsbaton_create("_dbNoop"), arglist)
 
 
 def db_open(filename=":memory:"):
-    """
-    This function will open and return sqlite-database-connection <db>.
-
-    int sqlite3_open_v2(
-        const char *filename,   /* Database filename (UTF-8) */
-        sqlite3 **ppDb,         /* OUT: SQLite db handle */
-        int flags,              /* Flags */
-        const char *zVfs        /* Name of VFS module to use */
-    )
-    """
+    """This function will open and return sqlite-database-connection <db>."""
     assert_or_throw(isinstance(filename, str), f"invalid filename {filename}")
     ptr = db_call(
         jsbaton_create("_dbOpen"),
         [
             # 0. const char *filename,   Database filename (UTF-8)
             filename,
-            # 1. sqlite3 **ppDb,         OUT: SQLite db handle
+            # 1. unused - c returns the db handle in argv[0]
             None,
             # 2. int flags,              Flags
             SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
@@ -363,7 +352,7 @@ def db_table_import( # noqa: PLR0917
     table_name=None,
     text_data=None,
 ):
-    """This function will create table from imported csv/json <textData>."""
+    """This function will create table from csv/json/tsv <text_data>."""
     if mode == "xlsx":
         msg = "xlsx is node and browser only"
         raise NotImplementedError(msg)
@@ -374,33 +363,28 @@ def db_table_import( # noqa: PLR0917
         text_data = pathlib.Path(filename).read_text(
             encoding="utf-8", errors="replace",
         )
-    if mode == "csv":
-        row_list = csv_to_list_of_list(text_data)
+    if mode == "json":
+        row_list = json.loads(text_data)
     elif mode == "tsv":
         row_list = [
-            # node's /.+/g - skip blank lines, split only on \n and \r
+            # as node - skip blank lines, split only on \n and \r
             line.split("\t")
             for line in re.findall(r"[^\n\r]+", text_data)
         ]
-    # elif mode == "json":
+    # csv, and mode omitted or unknown, as node; was json [2026-12-22]
     else:
-        row_list = json.loads(text_data)
-    # Normalize row_list if it's a dictionary
+        row_list = csv_to_list_of_list(text_data)
     if isinstance(row_list, dict):
         rowid_list = list(row_list.keys())
         row_list = list(row_list.values())
     if not isinstance(row_list, list):
         row_list = []
-    # Handle header_missing
-    # py r3 2026-12-18: restored - without it json object rows got a
-    # header of NULL columns; py r2 had cut it as an extra branch
+    # list rows only - json object rows would get a header of NULL columns
     if header_missing and row_list and isinstance(row_list[0], list):
         header = [str(i + 1) for i in range(len(row_list[0]))]
         row_list.insert(0, header)
-    # Normalize empty data
     if not row_list:
         row_list = [["undefined"]]
-    # Normalize objects to lists if necessary
     if not isinstance(row_list[0], list):
         # unique keys across all objects, in order; first row is headers
         col_list = list(dict.fromkeys(key for obj in row_list for key in obj))
@@ -408,7 +392,6 @@ def db_table_import( # noqa: PLR0917
             col_list,
             *([obj.get(key) for key in col_list] for obj in row_list),
         ]
-    # Extract col_list from first row
     col_list = row_list.pop(0)
     # Preserve rowid if it existed from a dict import
     if rowid_list is not None:
@@ -417,7 +400,6 @@ def db_table_import( # noqa: PLR0917
         col_list.insert(0, "rowid")
         for i in range(len(row_list)):
             row_list[i].insert(0, rowid_list[i])
-    # Normalize column names (regex sanitization)
     seen_cols = set()
     final_cols = []
     for col_name in col_list:
@@ -426,7 +408,6 @@ def db_table_import( # noqa: PLR0917
         # ascii, as js /\W/ is; prefix "_" unless it starts with [A-Z_a-z]
         clean_name = re.sub(r"\W", "_", clean_name, flags=re.ASCII)
         clean_name = re.sub(r"^(?![A-Z_a-z])", "_", clean_name)
-        # Handle duplicates
         suffix = 1
         candidate = clean_name
         while candidate.lower() in seen_cols:
@@ -434,7 +415,6 @@ def db_table_import( # noqa: PLR0917
             candidate = f"{clean_name}_{suffix}"
         seen_cols.add(candidate.lower())
         final_cols.append(candidate)
-    # create dbtable from rowList
     db_exec(
         bind_list={
             # ascii-escaped on purpose - sqlite decodes \u, and raw text raised
@@ -501,88 +481,58 @@ def jsbaton_get_string(baton, argi):
 
 def jsbaton_set_value(baton, argi, val, bufi, reference_list):
     """This function will push <val> to buffer <baton>."""
-    # 17. 1.bool
+    # 1 and 1.0 bind as 1.bool
     if val == 1:
         val = True
     match ("1." if val else "0.") + type(val).__name__:
-        #  1. 0.NoneType
         case "0.NoneType":
             vtype = SQLITE_DATATYPE_NULL
             vsize = 0
-        #  2. 0.bool
         case "0.bool":
             vtype = SQLITE_DATATYPE_INTEGER_0
             vsize = 0
-        #  3. 0.bytearray
         case "0.bytearray":
             vtype = SQLITE_DATATYPE_NULL
             vsize = 0
-        #  4. 0.bytes
         case "0.bytes":
             vtype = SQLITE_DATATYPE_NULL
             vsize = 0
-        #  5. 0.complex
-        #  6. 0.dict
-        #  7. 0.float
         case "0.float":
             vtype = SQLITE_DATATYPE_INTEGER_0
             vsize = 0
-        #  8. 0.frozenset
-        #  9. 0.int
         case "0.int":
             vtype = SQLITE_DATATYPE_INTEGER_0
             vsize = 0
-        # 10. 0.list
-        # 11. 0.memoryview
         case "0.memoryview":
             vtype = SQLITE_DATATYPE_NULL
             vsize = 0
-        # 12. 0.range
-        # 13. 0.set
-        # 14. 0.str
         case "0.str":
             vtype = SQLITE_DATATYPE_TEXT_0
             vsize = 0
-        # 15. 0.tuple
-        # 16. 1.NoneType
-        # 17. 1.bool
         case "1.bool":
             vtype = SQLITE_DATATYPE_INTEGER_1
             vsize = 0
-        # 18. 1.bytearray
         case "1.bytearray":
             vtype = SQLITE_DATATYPE_BLOB
             vsize = 4 + len(val)
-        # 19. 1.bytes
         case "1.bytes":
             vtype = SQLITE_DATATYPE_BLOB
             vsize = 4 + len(val)
-        # 20. 1.complex
-        # 21. 1.dict
-        # 22. 1.float
         case "1.float":
             # sqlite3_bind_double binds NaN as NULL already
             vtype = SQLITE_DATATYPE_FLOAT
             vsize = 8
-        # 23. 1.frozenset
-        # 24. 1.int
         case "1.int":
             vtype = SQLITE_DATATYPE_INTEGER
             vsize = 8
-        # 25. 1.list
-        # 26. 1.memoryview
         case "1.memoryview":
             vtype = SQLITE_DATATYPE_EXTERNALBUFFER
             vsize = 4
-        # 27. 1.range
-        # 28. 1.set
-        # 29. 1.str
         case "1.str":
             val = bytes(val, "utf-8")
             vtype = SQLITE_DATATYPE_TEXT
             vsize = 4 + len(val)
-        # 30. 1.tuple
-        # 31. json
+        # json - dict, list, tuple; complex, frozenset, range, set raise
         case _:
             # compact raw utf-8, as node's JSON.stringify [r11 2026-12-18];
             # nan and +-inf nested become null, as node [py r4 2026-12-18].
