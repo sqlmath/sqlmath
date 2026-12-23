@@ -306,6 +306,14 @@ class TestCaseSqlmath(unittest.TestCase):
             lambda: db_table_import(mode="xlsx"),
             "xlsx is node and browser only",
         )
+        # mode omitted = csv, as node
+        db = db_open(":memory:")
+        db_table_import(db=db, table_name="__tt1", text_data="aa,bb\n1,2\n")
+        assert_json_equal(
+            db_exec(db=db, sql="SELECT * FROM __tt1;"),
+            [[{"aa": "1", "bb": "2"}]],
+        )
+        db_close(db)
 
     def test_lgbm(self):
         """Test lgbm handling-behavior."""

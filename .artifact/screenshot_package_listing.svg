@@ -11,7 +11,7 @@
     textLength="768"
     x="10"
     y="32"
-> 0.  755  2026-12-20T19:48:11Z  17659 KB  sha256    .                                            </tspan>
+> 0.  755  2026-12-22T17:31:48Z  17642 KB  sha256    .                                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -59,7 +59,7 @@
     textLength="768"
     x="10"
     y="208"
-> 8.  644  2026-12-19T06:47:12Z     41 KB  5229643e  CHANGELOG.md                                 </tspan>
+> 8.  644  2026-12-20T23:38:50Z     41 KB  272e4157  CHANGELOG.md                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -77,13 +77,13 @@
     textLength="768"
     x="10"
     y="274"
->11.  644  2026-12-19T06:47:12Z     22 KB  053fc7ac  PKG-INFO                                     </tspan>
+>11.  644  2026-12-22T17:31:48Z     20 KB  03c02a74  PKG-INFO                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="296"
->12.  644  2026-12-19T06:47:12Z     21 KB  37c957f9  README.md                                    </tspan>
+>12.  644  2026-12-22T17:31:48Z     20 KB  6d4a436d  README.md                                    </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -191,19 +191,19 @@
     textLength="768"
     x="10"
     y="692"
->30.  644  2026-12-20T19:48:11Z     55 KB  f4fac3ab  sqlmath.mjs                                  </tspan>
+>30.  644  2026-12-22T17:31:48Z     51 KB  d7113811  sqlmath.mjs                                  </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="714"
->31.  644  2026-12-20T07:37:00Z     24 KB  fb261692  sqlmath/__init__.py                          </tspan>
+>31.  644  2026-12-22T17:31:48Z     23 KB  5bcd7a55  sqlmath/__init__.py                          </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="736"
->32.  644  2026-12-19T06:47:12Z    137 KB  6203e628  sqlmath_base.c                               </tspan>
+>32.  644  2026-12-22T17:31:48Z    129 KB  f91ccf04  sqlmath_base.c                               </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -215,7 +215,7 @@
     textLength="768"
     x="10"
     y="780"
->34.  644  2026-12-20T19:48:11Z    146 KB  bce54590  sqlmath_browser.mjs                          </tspan>
+>34.  644  2026-12-22T17:31:48Z    144 KB  167d8cf4  sqlmath_browser.mjs                          </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
@@ -233,13 +233,13 @@
     textLength="768"
     x="10"
     y="846"
->37.  644  2026-12-20T19:48:11Z    135 KB  a7420cb6  test.mjs                                     </tspan>
+>37.  644  2026-12-22T17:31:48Z    137 KB  4f3da420  test.mjs                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="868"
->38.  644  2026-12-20T07:37:00Z     15 KB  654faa79  test.py                                      </tspan>
+>38.  644  2026-12-22T17:31:48Z     15 KB  fe428b89  test.py                                      </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"

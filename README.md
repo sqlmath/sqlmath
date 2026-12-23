@@ -39,7 +39,6 @@
     - [Time Series / Signal Processing](#time-series--signal-processing)
     - [Compression](#compression)
     - [Type Casting](#type-casting)
-    - [Cryptography](#cryptography)
 
 5. [Machine Learning with LightGBM](#machine-learning-with-lightgbm)
     - [Training from a Table](#training-from-a-table)
@@ -50,7 +49,7 @@
 6. [Use Cases](#use-cases)
     - [Financial Data Analysis](#financial-data-analysis)
     - [Embedded ML Pipelines](#embedded-ml-pipelines)
-    - [Data Compression & Hashing](#data-compression--hashing)
+    - [Data Compression](#data-compression)
 
 7. [Why sqlmath vs Alternatives?](#why-sqlmath-vs-alternatives)
 
@@ -128,7 +127,7 @@ db_exec(db=db, sql="""
 result = db_exec(db=db, sql="""
     SELECT
         AVG(price) AS mean_price,
-        MEDIAN2(price) AS median_price,
+        MEDIAN(price) AS median_price,
         STDEV(price) AS stdev_price
     FROM prices
 """)
@@ -189,10 +188,6 @@ Try it live: **[sqlmath.github.io/sqlmath](https://sqlmath.github.io/sqlmath/ind
 | Function | Description |
 |----------|-------------|
 | `squared(x)` | Square of x |
-| `squaredwithsign(x)` | Square preserving sign (negative input → negative output) |
-| `sqrtwithsign(x)` | Square root preserving sign |
-| `normalizewithsqrt(x)` | Normalize using square root |
-| `normalizewithsquared(x)` | Normalize using square |
 
 
 <br><br>
@@ -201,9 +196,8 @@ Try it live: **[sqlmath.github.io/sqlmath](https://sqlmath.github.io/sqlmath/ind
 
 | Function | Description |
 |----------|-------------|
-| `MEDIAN2(x)` | Median value (aggregate) |
+| `MEDIAN(x)` | Median value (aggregate) |
 | `PERCENTILE(x, p)` | Percentile at p (aggregate) |
-| `QUANTILE(x, q)` | Quantile at q (aggregate) |
 | `STDEV(x)` | Standard deviation (sample, window-capable) |
 
 
@@ -270,20 +264,6 @@ sqlmath extends SQLite's date functions with integer-format conversions (YYYYMMD
 | `castrealorzero(x)` | Cast to REAL or 0.0 |
 | `casttextorempty(x)` | Cast to TEXT or '' |
 | `roundorzero(x, n)` | Round or return 0 |
-
-
-<br><br>
-
-### Cryptography
-
-| Function | Description |
-|----------|-------------|
-| `sha256(data)` | SHA-256 hash (returns BLOB) |
-
-```sql
-SELECT HEX(sha256('hello')) AS hash;
--- 2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824
-```
 
 
 <br><br>
@@ -405,9 +385,7 @@ db_exec(db=db, sql="""
 |----------|------|-------------|
 | `lgbm_dlopen(path)` | scalar | Load LightGBM library (required in Python) |
 | `LGBM_TRAINFROMTABLE(params, n_iter, eval, data_params, ref, label, ...)` | aggregate | Train model from table columns |
-| `LGBM_TRAINFROMFILE(params, n_iter, eval, train_file, data_params, test_file)` | scalar | Train from LibSVM file |
 | `LGBM_PREDICTFORTABLE(model, type, start, n, params, ...)` | window | Predict per row |
-| `LGBM_PREDICTFORFILE(model, type, start, n, params, file, header, out)` | scalar | Predict and save to file |
 
 **Complete Example:**
 
@@ -484,18 +462,12 @@ db_file_save(db=db, filename="scored_data.sqlite")
 
 <br><br>
 
-### Data Compression & Hashing
+### Data Compression
 
 ```sql
 -- Compress large text fields
 UPDATE documents SET
     content_compressed = GZIP_COMPRESS(CAST(content AS BLOB));
-
--- Generate content hashes for deduplication
-SELECT HEX(sha256(content)) AS content_hash, COUNT(*)
-FROM documents
-GROUP BY content_hash
-HAVING COUNT(*) > 1;
 ```
 
 
@@ -538,7 +510,6 @@ from sqlmath import (
     db_open,           # Open database
     db_close,          # Close database
     db_exec,           # Execute SQL, return results
-    db_exec_and_return_lastblob,  # Execute SQL, return last blob
     db_file_load,      # Load database from file
     db_file_save,      # Save database to file
     db_table_import,   # Import data into table
@@ -557,7 +528,7 @@ result = db_exec(
     sql="SELECT ...",         # SQL statement(s)
     bind_list=[...],          # Bind parameters (list or dict)
     response_type=None,       # None (default) returns list-of-dicts
-                              # "list" | "lastblob" | "arraybuffer"
+                              # "list"
 )
 # Default: [[{'col1': val1, 'col2': val2}, ...]]
 ```
@@ -580,7 +551,6 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
 | Feature | Node.js | Python |
 |---------|---------|--------|
 | Async vs sync api | **async only:** `result = await dbExecAsync({...})` | **sync only:** `result = db_exec(...)` |
-| Connection pooling | ✅ `db = await dbOpenAsync({threadCount: 4, ...})` | ❌ `db = db_open(...)` |
 | Type hints | N/A | ❌ Not yet |
 | Context manager | N/A | ❌ `with db_open()` not supported |
 
