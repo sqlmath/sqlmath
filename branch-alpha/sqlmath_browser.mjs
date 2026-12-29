@@ -2333,7 +2333,7 @@ PRAGMA ${dbName}.table_xinfo(${dbtableName});
             if (!row0) {
                 return;
             }
-            if (row0.hasOwnProperty("hashtag")) {
+            if (Object.hasOwn(row0, "hashtag")) {
                 baton = dbtableDict.get(row0.hashtag);
                 baton.rowCount = row0.rowcount;
                 return;
@@ -2776,7 +2776,7 @@ SELECT
         if (
             isXaxis &&
             xlabelList.length &&
-            !xlabelList.hasOwnProperty(tickx - 1)
+            !Object.hasOwn(xlabelList, tickx - 1)
         ) {
             return elemTick;
         }
