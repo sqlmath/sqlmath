@@ -1,5 +1,5 @@
-<svg height="1526" width="800" xmlns="http://www.w3.org/2000/svg">
-<rect height="1526" fill="#222" width="800"></rect>
+<svg height="1548" width="800" xmlns="http://www.w3.org/2000/svg">
+<rect height="1548" fill="#222" width="800"></rect>
 <text
     fill="#7f7"
     font-family="consolas, menlo, monospace"
@@ -77,343 +77,349 @@
     textLength="768"
     x="10"
     y="274"
->                                                                                                 </tspan>
+>- sqlmath - Replace hasOwnProperty() with Object.hasOwn().                                       </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="296"
-># v2026.11.29                                                                                    </tspan>
+>- jslint - Allow destructuring defaults on any target, arrow-function 'async () =&gt; await aa' and\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="318"
->- sqlmath - win_sinefit2 drops dead keys mrr, vrr, rra; window step 3 -&gt; 2, blob layout changed. </tspan>
+>   '() =&gt; import(aa)'.                                                                           </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="340"
->- sqlmath - bugfix - win_sinefit2 sine fits residuals of the current window line, not each point\</tspan>
+>- jslint - Warn 'aa.hasOwnProperty(bb)', naming 'Object.hasOwn(aa, bb)'.                         </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="362"
->  's insertion-time line.                                                                        </tspan>
+>- jslint - Warn '(aa?.[0]) = bb', 'new Aa?.()' and a '??' that never varies.                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="384"
->- sqlmath - bugfix - dbExecAsync returns REAL at 17 digits, was 15: off by &lt;= 5e-15, DBL_MAX as \</tspan>
+>                                                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="406"
->  Infinity.                                                                                      </tspan>
+># v2026.11.29                                                                                    </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="428"
->- sqlmath - bugfix - win_sinefit2 phase pick compares raw residual sums, not an EMA-centered sum\</tspan>
+>- sqlmath - win_sinefit2 drops dead keys mrr, vrr, rra; window step 3 -&gt; 2, blob layout changed. </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="450"
->  ; see rises ~9%.                                                                               </tspan>
+>- sqlmath - bugfix - win_sinefit2 sine fits residuals of the current window line, not each point\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="472"
->- sqlmath - Fix lgbm_* sql-functions segfaulting when lgbm_dlopen() was not called; they error i\</tspan>
+>  's insertion-time line.                                                                        </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="494"
->  nstead.                                                                                        </tspan>
+>- sqlmath - bugfix - dbExecAsync returns REAL at 17 digits, was 15: off by &lt;= 5e-15, DBL_MAX as \</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="516"
->- ci - Replace 'shGithubPrCreate', 'shGithubPrCleanup', 'shGithubReleaseCreate' with 'shGithubPr\</tspan>
+>  Infinity.                                                                                      </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="538"
->  Flow &lt;branch|create|merge|merge_rebase|merge_squash|cleanup|release|publish&gt; &lt;origin|upstream&gt;\</tspan>
+>- sqlmath - bugfix - win_sinefit2 phase pick compares raw residual sums, not an EMA-centered sum\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="560"
->  ', each step safe to re-run, and 'shGithubPrFlow all &lt;origin|upstream&gt; &lt;pr|release&gt;' to resume\</tspan>
+>  ; see rises ~9%.                                                                               </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="582"
->   the whole flow unattended.                                                                    </tspan>
+>- sqlmath - Fix lgbm_* sql-functions segfaulting when lgbm_dlopen() was not called; they error i\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="604"
->- jslint - Allow computed and string-key property-names, 'super.aa' under option this, and membe\</tspan>
+>  nstead.                                                                                        </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="626"
->  r-access on a parenthesized expression '(aa + bb).padEnd(cc)'; require parens on an arrow-func\</tspan>
+>- ci - Replace 'shGithubPrCreate', 'shGithubPrCleanup', 'shGithubReleaseCreate' with 'shGithubPr\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="648"
->  tion operand 'aa || ((bb) =&gt; cc)'.                                                             </tspan>
+>  Flow &lt;branch|create|merge|merge_rebase|merge_squash|cleanup|release|publish&gt; &lt;origin|upstream&gt;\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="670"
->                                                                                                 </tspan>
+>  ', each step safe to re-run, and 'shGithubPrFlow all &lt;origin|upstream&gt; &lt;pr|release&gt;' to resume\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="692"
-># v2026.11.1                                                                                     </tspan>
+>   the whole flow unattended.                                                                    </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="714"
->- sqlmath - Fix 5th external buffer overwriting binds by raising JSBATON_OFFSET_ALL 256 -&gt; 512, \</tspan>
+>- jslint - Allow computed and string-key property-names, 'super.aa' under option this, and membe\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="736"
->  set busy_timeout per connection, and guard a closed db with an error naming db.filename.       </tspan>
+>  r-access on a parenthesized expression '(aa + bb).padEnd(cc)'; require parens on an arrow-func\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="758"
->- ci - Automate pull-request open, post-merge cleanup and draft-release save with github-ci wait\</tspan>
+>  tion operand 'aa || ((bb) =&gt; cc)'.                                                             </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="780"
->  s: 'shGithubPrCreate &lt;origin|upstream&gt; pr|release', 'shGithubPrCleanup', 'shGithubReleaseCreat\</tspan>
+>                                                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="802"
->  e'.                                                                                            </tspan>
+># v2026.11.1                                                                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="824"
->- ci - Trigger publish.yml on release published, skipping npm and PyPI on a fork.                </tspan>
+>- sqlmath - Fix 5th external buffer overwriting binds by raising JSBATON_OFFSET_ALL 256 -&gt; 512, \</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="846"
->- ci - Bump to node_version 24 to 26.                                                            </tspan>
+>  set busy_timeout per connection, and guard a closed db with an error naming db.filename.       </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="868"
->                                                                                                 </tspan>
+>- ci - Automate pull-request open, post-merge cleanup and draft-release save with github-ci wait\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="890"
-># v2026.10.30                                                                                    </tspan>
+>  s: 'shGithubPrCreate &lt;origin|upstream&gt; pr|release', 'shGithubPrCleanup', 'shGithubReleaseCreat\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="912"
->- jstest - Collect each describe's tests before running them, and report every failed, hung or c\</tspan>
+>  e'.                                                                                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="934"
->  rashed test at exit.                                                                           </tspan>
+>- ci - Trigger publish.yml on release published, skipping npm and PyPI on a fork.                </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="956"
->- jslint - Revamp cause-based testing on option trace and V8 block coverage, replacing the runti\</tspan>
+>- ci - Bump to node_version 24 to 26.                                                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="978"
->  me hook and option test_cause.                                                                 </tspan>
+>                                                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1000"
->- jslint - Report: Functions - Copy each signature from its source text, keeping default values. </tspan>
+># v2026.10.30                                                                                    </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1022"
->                                                                                                 </tspan>
+>- jstest - Collect each describe's tests before running them, and report every failed, hung or c\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1044"
-># v2026.9.29                                                                                     </tspan>
+>  rashed test at exit.                                                                           </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1066"
->- sqlmath - Update sql-function WIN_COINFLIP2() to calculate 'biasba50' - balanced-accuracy-minu\</tspan>
+>- jslint - Revamp cause-based testing on option trace and V8 block coverage, replacing the runti\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1088"
->  s-50.                                                                                          </tspan>
+>  me hook and option test_cause.                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1110"
->- jslint-ecma - Add Exponentiation-assignment-operator '**=' support.                            </tspan>
+>- jslint - Report: Functions - Copy each signature from its source text, keeping default values. </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1132"
->- jslint-cli - Add cli-option jslint_autofix=filename to autofix whitespace-warnings, and add fu\</tspan>
+>                                                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1154"
->  nction jslint_phase6_autofix().                                                                </tspan>
+># v2026.9.29                                                                                     </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1176"
->- jslint-ecma - Add ES2018-feature Asynchronous Iteration - for await...of.                      </tspan>
+>- sqlmath - Update sql-function WIN_COINFLIP2() to calculate 'biasba50' - balanced-accuracy-minu\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1198"
->- jslint-cli - Skip dotfiles when linting a directory.                                           </tspan>
+>  s-50.                                                                                          </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1220"
->                                                                                                 </tspan>
+>- jslint-ecma - Add Exponentiation-assignment-operator '**=' support.                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1242"
-># v2026.8.31                                                                                     </tspan>
+>- jslint-cli - Add cli-option jslint_autofix=filename to autofix whitespace-warnings, and add fu\</tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1264"
->- jslint-ci - Update ci-shell-function shGitLsTree() to include sha256 hash of files.            </tspan>
+>  nction jslint_phase6_autofix().                                                                </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1286"
->- sqlmath - Cleanup c-function winSinefitSnr().                                                  </tspan>
+>- jslint-ecma - Add ES2018-feature Asynchronous Iteration - for await...of.                      </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1308"
->- sqlmath - Update sql-function WIN_SINEFIT2() argument modeSnr with bitmask, allowing selective\</tspan>
+>- jslint-cli - Skip dotfiles when linting a directory.                                           </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1330"
->   sine-fit of each column, to avoid wasting cpu on columns that don't need it.                  </tspan>
-<tspan
-    lengthAdjust="spacingAndGlyphs"
-    textLength="768"
-    x="10"
-    y="1352"
->- lgbm - Upgrade to lightgbm-v4.7.0.                                                             </tspan>
-<tspan
-    lengthAdjust="spacingAndGlyphs"
-    textLength="768"
-    x="10"
-    y="1374"
->- sqlite - Upgrade to sqlite-v3.51.3.                                                            </tspan>
-<tspan
-    lengthAdjust="spacingAndGlyphs"
-    textLength="768"
-    x="10"
-    y="1396"
->- sqlmath - Remove obsolete sql-functions MEDIAN2(), QUANTILE(), superseded by sqlite-builtins.  </tspan>
-<tspan
-    lengthAdjust="spacingAndGlyphs"
-    textLength="768"
-    x="10"
-    y="1418"
->- sqlmath - Fix c-header conflict between dlfcn.h and Python.h.                                  </tspan>
-<tspan
-    lengthAdjust="spacingAndGlyphs"
-    textLength="768"
-    x="10"
-    y="1440"
 >                                                                                                 </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
+    y="1352"
+># v2026.8.31                                                                                     </tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
+    y="1374"
+>- jslint-ci - Update ci-shell-function shGitLsTree() to include sha256 hash of files.            </tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
+    y="1396"
+>- sqlmath - Cleanup c-function winSinefitSnr().                                                  </tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
+    y="1418"
+>- sqlmath - Update sql-function WIN_SINEFIT2() argument modeSnr with bitmask, allowing selective\</tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
+    y="1440"
+>   sine-fit of each column, to avoid wasting cpu on columns that don't need it.                  </tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
     y="1462"
-># v2026.7.30                                                                                     </tspan>
+>- lgbm - Upgrade to lightgbm-v4.7.0.                                                             </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1484"
->- jslint-ecma - Add ES2015-feature for..of.                                                      </tspan>
+>- sqlite - Upgrade to sqlite-v3.51.3.                                                            </tspan>
 <tspan
     lengthAdjust="spacingAndGlyphs"
     textLength="768"
     x="10"
     y="1506"
->- jslint - Change scope from scope_function to scope_block:                                      </tspan>
+>- sqlmath - Remove obsolete sql-functions MEDIAN2(), QUANTILE(), superseded by sqlite-builtins.  </tspan>
+<tspan
+    lengthAdjust="spacingAndGlyphs"
+    textLength="768"
+    x="10"
+    y="1528"
+>- sqlmath - Fix c-header conflict between dlfcn.h and Python.h.                                  </tspan>
 
 </text>
 </svg>

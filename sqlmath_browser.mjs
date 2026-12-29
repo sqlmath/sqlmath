@@ -790,7 +790,21 @@ INSERT INTO chart._{{ii}}_tradebot_buysell_history (
         __tmp1.rowid AS series_index,
         xx,
         yy
-    FROM __tmp1;
+    FROM __tmp1
+    --
+    UNION ALL
+    --
+    -- series 0 has no label, so it draws nothing: it stretches the x-axis
+    -- from session open to close; open + 60 keeps bars thin on few fills
+    SELECT 'yy_value', 0, UNIXEPOCH(datemkt0_beg) + value, 0
+    FROM tradebot_state
+    JOIN (
+        SELECT 0 AS value UNION ALL SELECT 60
+    )
+    --
+    UNION ALL
+    --
+    SELECT 'yy_value', 0, UNIXEPOCH(MAX(xdate)), 0 FROM tradebot_intraday;
         `),
         [
             [
@@ -2333,7 +2347,7 @@ PRAGMA ${dbName}.table_xinfo(${dbtableName});
             if (!row0) {
                 return;
             }
-            if (row0.hasOwnProperty("hashtag")) {
+            if (Object.hasOwn(row0, "hashtag")) {
                 baton = dbtableDict.get(row0.hashtag);
                 baton.rowCount = row0.rowcount;
                 return;
@@ -2776,7 +2790,7 @@ SELECT
         if (
             isXaxis &&
             xlabelList.length &&
-            !xlabelList.hasOwnProperty(tickx - 1)
+            !Object.hasOwn(xlabelList, tickx - 1)
         ) {
             return elemTick;
         }
