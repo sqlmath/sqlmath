@@ -25,6 +25,7 @@ test.py.
 python test.py --verbose
 """
 
+import http
 import pathlib
 import unittest
 
@@ -147,7 +148,7 @@ class TestCaseSqlmath(unittest.TestCase):
             [bytearray(b""), None],
             [b"", None],
             [{0: 0}, '{"0":0}'],
-            [-1e-999, 0],
+            [-1e-999, -0.0],
             [0.5, 0.5],
             [-0x8000000000000000, "-9223372036854775808"],
             [-0x8000000000000001, Exception],
@@ -163,6 +164,10 @@ class TestCaseSqlmath(unittest.TestCase):
             ["", ""],
             ["\u0000\U0001f600\u0000", "\u0000\U0001f600\u0000"],
             ["a" * 9999, "a" * 9999],
+            # r4 2026-12-31: subclasses of int, float, str bound as json text
+            [http.HTTPStatus.OK, 200],
+            [type("FloatX", (float,), {})(0.5), 0.5],
+            [type("StrX", (str,), {})("a"), "a"],
             [noop, Exception],
         ]):
             test_db_bind_exec(ii, val_in, val_expect)
@@ -190,6 +195,33 @@ class TestCaseSqlmath(unittest.TestCase):
             lambda: db_exec(db=db),
             "syntax error",
         )
+        # test empty-sql handling-behavior - 'PRAGMA noop' cut 2026-12-31
+        for sql, val_expected in [
+            ["", []],
+            [" \n", []],
+            [";;", []],
+            ["-- aa", []],
+            [";-- aa\n;SELECT 1 AS aa;;-- bb", [[{"aa": 1}]]],
+        ]:
+            assert_json_equal(db_exec(db=db, sql=sql), val_expected)
+        # r5 2026-12-31: 1.0 bound as integer, so 1.0 / 2 was 0
+        assert_json_equal(
+            db_exec(
+                bind_list=[0.0, 1.0, 1, True],
+                db=db,
+                response_type="list",
+                sql="SELECT typeof(?1), ?2 / 2, ?3 / 2, typeof(?4)",
+            )[0][1],
+            ["real", 0.5, 0, "integer"],
+        )
+        # r4 2026-12-31: errmsg cut inside a utf-8 character raised
+        # UnicodeDecodeError, losing the sql error
+        for name in ("\u00e9" * 60, "a" + "\u00e9" * 60):
+            sql = f'SELECT 1 FROM "{name}"'
+            assert_error_thrown(
+                lambda sql=sql: db_exec(db=db, sql=sql),
+                "no such table",
+            )
         # py r1 2026-12-18: python's own layer only - bytes, bytearray and
         # memoryview bind as blob [py r6]; test.mjs pins the c core.
         # r2 2026-12-18: memoryview segfaulted while "l" wrote 8 bytes into

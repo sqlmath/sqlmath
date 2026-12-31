@@ -97,8 +97,8 @@ NAN = float("nan")
 # SqlmathDb.filename; r3: json-mode header str() and integer-key order
 # differ from node (no branch-free fix); r4: strict csv vs node on a stray
 # quote mid-field (matching needs node's regex loop).
-# REVIEWED 2026-12-18 review loop r1, KEPT: jsbaton_set_value's match
-# arms (one per python type), INFINITY, NAN, __version_info__. LEAVE:
+# REVIEWED 2026-12-18 review loop r1, KEPT: INFINITY, NAN,
+# __version_info__. LEAVE:
 # node-only api (dbExecProfile, csvFromListofList, fs*UnlessTest, ...);
 # porting adds code test.py alone would call.
 class SqlmathDb:
@@ -239,7 +239,7 @@ def db_exec(
             # 0. db
             db.ptr,
             # 1. sql
-            str(sql) + "\n;\nPRAGMA noop",
+            str(sql),
             # 2. len(bind_list)
             len(bind_list),
             # 3. bind_by_key
@@ -481,54 +481,36 @@ def jsbaton_get_string(baton, argi):
 
 def jsbaton_set_value(baton, argi, val, bufi, reference_list):
     """This function will push <val> to buffer <baton>."""
-    # 1 and 1.0 bind as 1.bool
-    if val == 1:
-        val = True
-    match ("1." if val else "0.") + type(val).__name__:
-        case "0.NoneType":
+    # patterns, not type names - np.float64 and IntEnum are subclasses, and
+    # bound as text [r4 2026-12-31]
+    match val:
+        case None | b"":
             vtype = SQLITE_DATATYPE_NULL
             vsize = 0
-        case "0.bool":
+        # int(0), int(1) not 0, 1 - 1.0 bound as integer, so 1.0 / 2 was 0
+        case int(0):
             vtype = SQLITE_DATATYPE_INTEGER_0
             vsize = 0
-        case "0.bytearray":
-            vtype = SQLITE_DATATYPE_NULL
-            vsize = 0
-        case "0.bytes":
-            vtype = SQLITE_DATATYPE_NULL
-            vsize = 0
-        case "0.float":
-            vtype = SQLITE_DATATYPE_INTEGER_0
-            vsize = 0
-        case "0.int":
-            vtype = SQLITE_DATATYPE_INTEGER_0
-            vsize = 0
-        case "0.memoryview":
-            vtype = SQLITE_DATATYPE_NULL
-            vsize = 0
-        case "0.str":
-            vtype = SQLITE_DATATYPE_TEXT_0
-            vsize = 0
-        case "1.bool":
+        case int(1):
             vtype = SQLITE_DATATYPE_INTEGER_1
             vsize = 0
-        case "1.bytearray":
+        case "":
+            vtype = SQLITE_DATATYPE_TEXT_0
+            vsize = 0
+        case bytearray() | bytes():
             vtype = SQLITE_DATATYPE_BLOB
             vsize = 4 + len(val)
-        case "1.bytes":
-            vtype = SQLITE_DATATYPE_BLOB
-            vsize = 4 + len(val)
-        case "1.float":
+        case float():
             # sqlite3_bind_double binds NaN as NULL already
             vtype = SQLITE_DATATYPE_FLOAT
             vsize = 8
-        case "1.int":
+        case int():
             vtype = SQLITE_DATATYPE_INTEGER
             vsize = 8
-        case "1.memoryview":
+        case memoryview():
             vtype = SQLITE_DATATYPE_EXTERNALBUFFER
             vsize = 4
-        case "1.str":
+        case str():
             val = bytes(val, "utf-8")
             vtype = SQLITE_DATATYPE_TEXT
             vsize = 4 + len(val)
@@ -552,14 +534,15 @@ def jsbaton_set_value(baton, argi, val, bufi, reference_list):
     nused = struct.unpack_from("i", baton, 4)[0] # ctype-i = int
     nn = nused + 1 + vsize
     assert_or_throw(
-        nn <= 0x7fff_ffff, # noqa: PLR2004
-        "jsbaton cannot exceed 0x7fff_ffff / 2,147,483,647 bytes",
+        # sqlite3_malloc's limit, which PyBaton uses
+        nn <= 0x7fff_feff, # noqa: PLR2004
+        "jsbaton cannot exceed 0x7fff_feff / 2,147,483,391 bytes",
     )
     # exponentially grow baton as needed
     if len(baton) < nn:
         tmp = baton
         baton = memoryview(_sqlmath.PyBaton(
-            min(2 ** math.ceil(math.log2(nn)), 0x7fff_ffff),
+            min(2 ** math.ceil(math.log2(nn)), 0x7fff_feff),
         ))
         # copy old-baton into new-baton
         baton[:len(tmp)] = tmp
