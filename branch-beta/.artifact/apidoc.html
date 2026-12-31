@@ -937,7 +937,7 @@ jstestIt((
             // 0. db
             db,
             // 1. sql
-            String(sql) + "\n;\nPRAGMA noop",
+            String(sql),
             // 2. bindList.length
             Object.keys(bindList).length,
             // 3. bindByKey
@@ -971,7 +971,9 @@ jstestIt((
                     dict[key] = row[ii];
                 });
                 return dict;
-       ...
+            });
+        });
+...
 }
 </pre></li>
 <li>Example usage:<pre class="apidocCodePre">...
