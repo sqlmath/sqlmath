@@ -1,4 +1,4 @@
-// #!/usr/bin/env node
+#!/usr/bin/env node
 // JSLint
 
 // The Unlicense
@@ -217,6 +217,7 @@
     indexOf,
     isArray,
     isBlockCoverage,
+    isDirectory,
     isHole,
     isNaN,
     is_equal,
@@ -327,6 +328,7 @@
     readFile,
     readdir,
     readonly,
+    realpath,
     recursive,
     reduce,
     repeat,
@@ -347,6 +349,7 @@
     scope_report_push,
     scriptId,
     search,
+    sep,
     set,
     shebang,
     shell,
@@ -365,6 +368,7 @@
     start,
     startOffset,
     startsWith,
+    stat,
     statement,
     status,
     stdio,
@@ -755,11 +759,14 @@ const jslint_rgx_token = new RegExp(
     "^(" +
     "(\\s+)" +
     "|([a-zA-Z_$][a-zA-Z0-9_$]*)" +
-    "|[(){}\\[\\],:;'\"~\\`]" +
+    "|[(){}\\[\\],:;'\"~\\`#]" +
     "|\\?\\?=" +
-    "|\\?[?.]?" +
+
+// PR-xxx - Bugfix - Lex 'aa?.5:0' as a ternary, not as optional-chaining.
+
+    "|\\?(?:\\?|\\.(?!\\d))?" +
     "|=(?:==?|>)?" +
-    "|\\.+" +
+    "|\\.(?!\\d)\\.*" +
 
 // PR-514 - Add Exponentiation-assignment-operator '**=' support.
 
@@ -779,7 +786,7 @@ const jslint_rgx_token = new RegExp(
 // PR-351 - Add BigInt support.
 // PR-390 - Add numeric-separator support.
 
-    "|((?:0_?|[1-9][0-9_]*)n?)" +
+    "|((?:0_?|[1-9][0-9_]*)n?|\\.)" +
     ")" +
     "(.*)$"
 );
@@ -1054,7 +1061,7 @@ function globExclude({
 
 // Change strRegex from string to regexp.
 
-        strRegex = new RegExp("^" + strRegex + "$", "gm");
+        strRegex = new RegExp("^" + strRegex + "$");
         return strRegex;
     }
 
@@ -1064,40 +1071,24 @@ function globExclude({
     globAssertNotWeird(includeList, "pattern");
     globAssertNotWeird(pathnameList, "pathname");
 
-// Optimization
-// Concat pathnames into a single, newline-separated string,
-// whose pathnames can all be filtered with a single, regexp-pass.
-
-    pathnameList = pathnameList.join("\n");
-
 // 1. Exclude pathnames in <pathnameList> that don't match glob-patterns in
 //    <includeList>.
+// PR-xxx - Bugfix - Match each pathname by itself. A wildcard could match a
+// newline between joined pathnames, so '*.js' took 'aa.mjs' and lost 'bb.js'.
 
     if (includeList.length > 0) {
         includeList = includeList.map(globToRegexp);
-        includeList.forEach(function (pattern) {
-            pathnameList = pathnameList.replace(pattern, "\u0000$&");
+        pathnameList = pathnameList.filter(function (pathname) {
+            return includeList.some((rgx) => rgx.test(pathname));
         });
-        pathnameList = pathnameList.replace((
-            /^[^\u0000].*/gm
-        ), "");
-        pathnameList = pathnameList.replace((
-            /^\u0000+/gm
-        ), "");
     }
 
 // 2. Exclude pathnames in <pathnameList> that match glob-patterns in
 //    <excludeList>.
 
     excludeList = excludeList.map(globToRegexp);
-    excludeList.forEach(function (pattern) {
-        pathnameList = pathnameList.replace(pattern, "");
-    });
-
-// Split newline-separated pathnames back to list.
-
-    pathnameList = pathnameList.split("\n").filter(function (elem) {
-        return elem;
+    pathnameList = pathnameList.filter(function (pathname) {
+        return !excludeList.some((rgx) => rgx.test(pathname));
     });
     return {
         excludeList,
@@ -1143,6 +1134,9 @@ function jslint(
         };
     });
     const mode_autofix = (
+
+// Not truthiness - 1 is a pass count.
+
         option_dict.autofix === true
         ? 256
         : Math.max(0, Number(option_dict.autofix) || 0)
@@ -1284,6 +1278,7 @@ function jslint(
 
 // test_cause:
 // ["+0&&+0", "is_equal", "(live)", "", 0]
+// ["-aa&&aa-aa", "is_equal", "(live)", "", 0]
 // ["aa.bb&&aa.bb", "is_equal", "(live)", "", 0]
 // ["aa=(``?``:``)&&(``?``:``)", "is_equal", "(live)", "", 0]
 // ["aa=(aa=0)&&(aa.aa=0)", "is_equal", "(live)", "", 0]
@@ -1307,17 +1302,22 @@ function jslint(
             aa.name?.id === bb.name?.id &&
             aa.optional === bb.optional &&
             (
-                aa.expression === undefined ||
+                !aa.expression ||
                 is_equal(aa.expression, bb.expression)
             )
         );
     }
 
     function is_weird({arity, id}) {
-        return (
-            ["(regexp)", "=>", "function", "{"].includes(id) ||
-            (id === "[" && arity === "unary")
-        );
+        switch (id) {
+        case "(regexp)":
+        case "=>":
+        case "function":
+        case "{":
+            return true;
+        default:
+            return id === "[" && arity === "unary";
+        }
     }
 
     function scope_block_pop() {
@@ -1571,8 +1571,8 @@ function jslint(
         case "missing_await_statement":
             mm = `Expected await statement in async function.`;
             break;
-        case "missing_m":
-            mm = `Expected 'm' flag on a multiline regular expression.`;
+        case "missing_u":
+            mm = `Expected 'u' flag on a regexp with '\\p{...}' or '\\u{...}'.`;
             break;
         case "naked_block":
             mm = `Naked block.`;
@@ -1720,8 +1720,8 @@ function jslint(
             break;
         case "use_open":
             mm = (
-                `Wrap a ternary expression in parens,` +
-                ` with a line break after the left paren.`
+                `Wrap a ternary expression in parens, on 1 line` +
+                ` or with a line break after the left paren.`
             );
             break;
         case "use_spaces":
@@ -1985,7 +1985,7 @@ function jslint(
         id: "(JSLint)",
         json: state.mode_json,
         lines: line_list,
-        module: state.mode_module === true,
+        module: state.mode_module,
         ok: warning_list.length === 0 && !mode_stop,
         option: option_dict,
         property: property_dict,
@@ -2372,8 +2372,8 @@ async function jslint_cli({
 // This function will run jslint from nodejs-cli.
 
     let command;
-    let data;
     let exit_code = 0;
+    let file_list;
     let mode_autofix;
     let mode_report;
     let mode_wrapper_vim;
@@ -2420,10 +2420,7 @@ async function jslint_cli({
                 mode_conditional,
                 option
             });
-            if (
-                result_embedded === undefined ||
-                result_embedded.autofixed === undefined
-            ) {
+            if (!result_embedded?.autofixed) {
                 return match0;
             }
             return (
@@ -2517,7 +2514,7 @@ async function jslint_cli({
 // they ride along in <autofixed> too. Strip exactly them back off, so the
 // caller splices the block back between its OWN delimiters.
 
-            if (line_offset > 0 && result_from_file.autofixed !== undefined) {
+            if (result_from_file.autofixed) {
                 result_from_file.autofixed = (
                     result_from_file.autofixed.slice(line_pad.length)
                 );
@@ -2560,6 +2557,97 @@ async function jslint_cli({
         return result_from_file;
     }
 
+    async function jslint_from_file_fix(code, file) {
+
+// This function will jslint <code>, and write it back to <file> if autofixed.
+
+        const result_file = jslint_from_file({
+            code,
+            file,
+            option
+        });
+        if (mode_autofix && result_file.autofixed) {
+            await fsWriteFileWithParents(file, result_file.autofixed);
+        }
+        return result_file;
+    }
+
+    async function jslint_from_path(file) {
+
+// This function will jslint <file>, or the files in directory <file>.
+
+        let data;
+        let file_count = 0;
+
+// Normalize file relative to process.cwd().
+// PR-xxx - Bugfix - Print a relative path in windows too.
+// Only windows has separator '\'. Elsewhere, it is part of the name.
+
+        file = modulePath.resolve(file) + modulePath.sep;
+        if (file.startsWith(process.cwd() + modulePath.sep)) {
+            file = file.slice(process.cwd().length + 1) || ".";
+        }
+        file = file.replaceAll(modulePath.sep, "/").replace((/\/$/), "");
+        if (typeof source === "string") {
+            return jslint_from_file_fix(source, file);
+        }
+
+// jslint_cli - jslint directory.
+
+        try {
+            data = await moduleFs.promises.readdir(file, "utf8");
+        } catch (ignore) {}
+        if (data) {
+            await Promise.all(data.map(async function (name) {
+                const file2 = file + "/" + name;
+                const stat = await moduleFs.promises.stat(file2).catch(empty);
+                const time_start = Date.now();
+                let code;
+
+// PR-xxx - Name a subdirectory, or a symlink to one, since it is not linted.
+
+                if (stat.isDirectory?.() && !name.startsWith(".")) {
+                    console_error("jslint - skipped subdirectory " + file2);
+                    return;
+                }
+
+// PR-409 - Skip dotfile (e.g. .foo.js) when reading directory.
+
+                if (
+                    !(
+                        /^[^.].*\.(?:cjs|html|js|json|md|mjs|sh)$/
+                    ).test(name) ||
+                    (/(?:\b|_)(?:lock|min|raw|rollup)(?:\b|_)/).test(name)
+                ) {
+                    return;
+                }
+                code = await moduleFs.promises.readFile(
+                    file2,
+                    "utf8"
+                ).catch(on_error);
+                if (!(code && code.length < 1048576)) {
+                    return;
+                }
+                file_count += 1;
+                await jslint_from_file_fix(code, file2).catch(on_error);
+                console_error(
+                    `jslint - ${Date.now() - time_start}ms - ${file2}`
+                );
+            }));
+            if (file_count === 0) {
+                on_error("jslint - no file linted in " + file);
+            }
+            return;
+        }
+
+// jslint_cli - jslint file.
+
+        return jslint_from_file_fix(
+            await moduleFs.promises.readFile(file, "utf8"),
+            file
+        );
+    }
+
     function jslint_node_eval({
         code,
         file,
@@ -2588,6 +2676,23 @@ async function jslint_cli({
                 suffix_file: ".<node -e>.js"
             })
         };
+    }
+
+    function on_error(err) {
+
+// This function will report <err> and exit 1, but let the next file lint.
+
+        console_error(err);
+        exit_code = 1;
+    }
+
+    function realpath(pathname) {
+
+// This function will resolve symlinks in <pathname>, if it can be read.
+
+        return moduleFs.promises.realpath(pathname).catch(function () {
+            return modulePath.resolve(pathname);
+        });
     }
 
 // PR-396 - window.jslint
@@ -2623,6 +2728,7 @@ async function jslint_cli({
     process_exit = process_exit || process.exit;
     await moduleFsInit();
     if (
+        !mode_cli &&
         !(
 
 // Feature-detect nodejs-cli.
@@ -2630,17 +2736,17 @@ async function jslint_cli({
             process.execArgv.indexOf("--eval") === -1 &&
             process.execArgv.indexOf("-e") === -1 &&
             (
-                (
-                    /[\/|\\]jslint(?:\.[cm]?js)?$/m
-                ).test(process_argv[1]) ||
-                mode_cli
-            ) &&
+                /[\/|\\]jslint(?:\.[cm]?js)?$/im
+            ).test(process_argv[1]) &&
+
+// PR-xxx - Bugfix - Lint when run through a symlinked path, not exit 0 unseen.
+// A path that does not exist, as in 'node jslint', matches nothing.
+
             (
-                moduleUrl.fileURLToPath(import_meta_url) ===
-                modulePath.resolve(process_argv[1])
+                await realpath(moduleUrl.fileURLToPath(import_meta_url)) ===
+                await realpath(process_argv[1])
             )
-        ) &&
-        !mode_cli
+        )
     ) {
         return exit_code;
     }
@@ -2649,6 +2755,7 @@ async function jslint_cli({
 
     command = String(process_argv[2]).split("=");
     command[1] = command.slice(1).join("=");
+    file_list = process_argv.slice(2);
 
     switch (command[0]) {
 
@@ -2664,7 +2771,7 @@ async function jslint_cli({
 // PR-509 - Add command jslint_autofix.
 
     case "jslint_autofix":
-        file = command[1];
+        file_list[0] = command[1];
         mode_autofix = true;
         option = {
             ...option,
@@ -2675,15 +2782,15 @@ async function jslint_cli({
 // PR-363 - Add command jslint_report.
 
     case "jslint_report":
+        file_list.shift();
         mode_report = command[1];
-        process_argv = process_argv.slice(1);
         break;
 
 // COMMIT-b26d6df2 - Add command jslint_wrapper_vim.
 
     case "jslint_wrapper_vim":
+        file_list[0] = command[1];
         mode_wrapper_vim = true;
-        process_argv = process_argv.slice(1);
         break;
 
 // PR-364 - Add command v8_coverage_report.
@@ -2697,119 +2804,34 @@ async function jslint_cli({
         return;
     }
 
-// Normalize file relative to process.cwd().
+    file_list = (
+        file
+        ? [file]
+        : file_list.filter(Boolean)
+    );
 
-    process_argv.slice(2).some(function (arg) {
-        if (!arg.startsWith("-")) {
-            file = file || arg;
-            return true;
-        }
-    });
-    if (!file) {
-        return;
+// PR-xxx - Lint every file given, not only the first, one at a time, so
+// autofix never reads a file while an overlapping argument writes it.
+
+    for (const elem of file_list) {
+        result = await jslint_from_path(elem).catch(on_error);
     }
-    file = modulePath.resolve(file) + "/";
-    if (file.startsWith(process.cwd() + "/")) {
-        file = file.replace(process.cwd() + "/", "").slice(0, -1) || ".";
-    }
-    file = file.replace((
-        /\\/g
-    ), "/").replace((
-        /\/$/g
-    ), "");
-    if (source) {
-        data = source;
-    } else {
-
-// jslint_cli - jslint directory.
-
-        try {
-            data = await moduleFs.promises.readdir(file, "utf8");
-        } catch (ignore) {}
-        if (data) {
-            await Promise.all(data.map(async function (file2) {
-                let code;
-                let result_dir;
-                let time_start = Date.now();
-
-// PR-409 - Skip dotfile (e.g. .foo.js) when reading directory.
-
-                if ((/^\./).test(file2)) {
-                    return;
-                }
-                file2 = file + "/" + file2;
-                switch ((/\.\w+?$|$/m).exec(file2)[0]) {
-                case ".cjs":
-                case ".html":
-                case ".js":
-                case ".json":
-                case ".md":
-                case ".mjs":
-                case ".sh":
-                    break;
-                default:
-                    return;
-                }
-                try {
-                    code = await moduleFs.promises.readFile(file2, "utf8");
-                } catch (ignore) {
-                    return;
-                }
-                if (
-                    (/(?:\b|_)(?:lock|min|raw|rollup)(?:\b|_)/).test(file2) ||
-                    !(code && code.length < 1048576)
-                ) {
-                    return;
-                }
-                result_dir = jslint_from_file({
-                    code,
-                    file: file2,
-                    option
-                });
-                if (mode_autofix && result_dir.autofixed !== undefined) {
-                    await fsWriteFileWithParents(file2, result_dir.autofixed);
-                }
-                console_error(
-                    "jslint - " + (Date.now() - time_start) + "ms - " + file2
-                );
-            }));
-            process_exit(exit_code);
-            return exit_code;
-        }
-
-// jslint_cli - jslint file.
-
-        try {
-            data = await moduleFs.promises.readFile(file, "utf8");
-        } catch (err) {
-            console_error(err);
-            exit_code = 1;
-            process_exit(exit_code);
-            return exit_code;
-        }
-    }
-    result = jslint_from_file({
-        code: data,
-        file,
-        option
-    });
-    if (mode_autofix && result.autofixed !== undefined) {
-        await fsWriteFileWithParents(file, result.autofixed);
-    }
-    if (mode_report) {
+    if (file_list.length === 0) {
+        on_error("jslint - no file linted");
+    } else if (mode_report !== undefined) {
 
 // A container-file - .html, .md, .sh - lints its embedded blocks one by one
-// and returns no single lint-result, so there is nothing to report on.
+// and returns no single lint-result, and neither does a directory.
 
-        if (result.warnings === undefined) {
-            console_error(`jslint_report - ${file} - not javascript file`);
-            exit_code = 1;
-            process_exit(exit_code);
-            return exit_code;
+        if (file_list.length === 1 && result?.warnings) {
+            result = jslint.jslint_report(result);
+            await fsWriteFileWithParents(
+                mode_report,
+                `<body class="JSLINT_ JSLINT_REPORT_">\n${result}</body>\n`
+            ).catch(on_error);
+        } else {
+            on_error("jslint_report - requires exactly 1 javascript file");
         }
-        result = jslint.jslint_report(result);
-        result = `<body class="JSLINT_ JSLINT_REPORT_">\n${result}</body>\n`;
-        await fsWriteFileWithParents(mode_report, result);
     }
     process_exit(exit_code);
     return exit_code;
@@ -2842,27 +2864,21 @@ function jslint_phase2_lex(state) {
         warn_at,
         warning_list
     } = state;
-    const mode_digits_numeric_separator = 1;
-    const mode_digits_regexp_quantifier = 2;
-    const mode_digits_unicode_escape = 3;
-    const opener_stack = [];    // Stack of opener tokens: (, [, {, ${.
     let char;                   // The current character being lexed.
     let column = 0;             // The column number of the next character.
     let from;                   // The starting column number of the token.
-    let from_mega;              // The starting column of megastring.
     let line = 0;               // The line number of the next character.
     let line_disable;           // The starting line of "/*jslint-disable*/".
-    let line_mega;              // The starting line of megastring.
     let line_source = "";       // The remaining line source string.
     let line_whole = "";        // The whole line source string.
     let mode_directive = true;  // true if directives are still allowed.
-    let mode_mega = false;      // true if currently parsing a megastring
-                                // ... literal.
     let mode_regexp;            // true if regular expression literal seen on
                                 // ... this line.
     let opener_popped = empty();        // Last token popped from opener_stack.
+    let opener_stack = [];      // Stack of opener tokens: (, [, {, ${.
     let snippet = "";           // A piece of string.
     let token_1;                // The first token.
+    let token_mega;             // The innermost open megastring, if any.
     let token_prv = token_global;       // The previous token including
                                         // ... comments.
     let token_prv_expr = token_global;  // The previous token excluding
@@ -2881,7 +2897,7 @@ function jslint_phase2_lex(state) {
 // and append it to the snippet. Optionally check that the previous character
 // matched an expected value.
 
-        if (match !== undefined && char !== match) {
+        if (match && char !== match) {
             return (
                 char === ""
 
@@ -2902,8 +2918,7 @@ function jslint_phase2_lex(state) {
                 )
 
 // test_cause:
-// ["aa=/aa{/", "char_after", "expected_a_b", "/", 8]
-// ["aa=/aa{/;", "char_after", "expected_a_b", "/", 8]
+// ["aa=/(?ig:.)/", "char_after", "expected_a_b", "g", 8]
 
                 : stop_at("expected_a_b", line, column - 1, match, char)
             );
@@ -2924,9 +2939,9 @@ function jslint_phase2_lex(state) {
         char_after("\\");
         switch (char) {
         case "":
-            if (escape_char_list === "${") {
 
-// A megastring's '\' at end of line continues the line.
+// At end of line, a megastring goes on, and the caller of a string or regexp
+// stops, since it is unclosed.
 
 // test_cause:
 // ["
@@ -2934,27 +2949,13 @@ function jslint_phase2_lex(state) {
 // `
 // ", "char_after_escape", "(live)", "", 0]
 
-                return;
-            }
-
-// test_cause:
-// ["\"\\", "char_after_escape", "unclosed_string", "", 2]
-
-            return stop_at("unclosed_string", line, column - 0);
         case "/":
-            return char_after();
         case "\\":
-            return char_after();
         case "`":
-            return char_after();
         case "b":
-            return char_after();
         case "f":
-            return char_after();
         case "n":
-            return char_after();
         case "r":
-            return char_after();
         case "t":
 
 // test_cause:
@@ -2971,7 +2972,7 @@ function jslint_phase2_lex(state) {
 
                     warn_at("unexpected_a", line, column - 1, char);
                 }
-                read_digits("x", mode_digits_unicode_escape);
+                read_digits("x", true);
                 if (char !== "}") {
 
 // test_cause:
@@ -2994,16 +2995,27 @@ function jslint_phase2_lex(state) {
                 return char_after();
             }
             char_before();
-            read_digits("x", mode_digits_unicode_escape);
-            return;
+            if (!(/^[\dA-Fa-f]{4}/).test(line_source)) {
+
+// test_cause:
+// ["\"\\u004\"", "char_after_escape", "expected_four_digits", "", 4]
+// ["\"\\u0\"", "char_after_escape", "expected_four_digits", "", 4]
+// ["\"\\u0\";", "char_after_escape", "expected_four_digits", "", 4]
+// ["`\\u0`", "char_after_escape", "expected_four_digits", "", 4]
+
+                warn_at("expected_four_digits", line, column - 0);
+            }
+            return char_after();
         default:
-            if (escape_char_list && escape_char_list.indexOf(char) >= 0) {
+            if (escape_char_list.indexOf(char) >= 0) {
                 return char_after();
             }
 
 // test_cause:
 // ["\"\\0\"", "char_after_escape", "unexpected_a_before_b", "0", 3]
 // ["`\\0`", "char_after_escape", "unexpected_a_before_b", "0", 3]
+// ["aa=/[\\B]/", "char_after_escape", "unexpected_a_before_b", "B", 7]
+// ["aa=/\\p{2}/u", "char_after_escape", "unexpected_a_before_b", "p", 6]
 
             warn_at("unexpected_a_before_b", line, column - 1, "\\", char);
         }
@@ -3059,7 +3071,7 @@ function jslint_phase2_lex(state) {
             snippet = line_source;
             line_source = "";
             the_comment = token_create("(comment)", snippet);
-            if (mode_mega) {
+            if (token_mega) {
 
 // test_cause:
 // ["`${//}`", "lex_comment", "unexpected_comment", "`", 4]
@@ -3099,6 +3111,9 @@ function jslint_phase2_lex(state) {
                 }
                 snippet.push(line_source);
                 line_source = read_line();
+
+// Not truthiness - '' is a blank line.
+
                 if (line_source === undefined) {
 
 // test_cause:
@@ -3145,7 +3160,7 @@ function jslint_phase2_lex(state) {
             the_comment.directive = match1;
             body = match2;
         });
-        if (the_comment.directive === undefined) {
+        if (!the_comment.directive) {
             return the_comment;
         }
         directive_list.push(the_comment);
@@ -3222,29 +3237,19 @@ function jslint_phase2_lex(state) {
     }
 
     function lex_megastring() {
+        const token_mega_outer = token_mega;
         const warning_list_untagged = [];
-        let id;
         let ii;
         let match;
+        let opener;
 
-// The token is a megastring. We don't allow any kind of mega nesting.
-
-        if (mode_mega) {
-
-// test_cause:
-// ["`${`", "lex_megastring", "expected_a_b", "`", 4]
-// ["`${`;", "lex_megastring", "expected_a_b", "`", 4]
-
-            return stop_at("expected_a_b", line, column - 1, "}", "`");
-        }
-        from_mega = from;
-        line_mega = line;
-        mode_mega = true;
-        snippet = "";
+// PR-xxx - Bugfix - Allow a megastring inside another megastring's '${...}'.
 
 // Parsing a mega literal is tricky. First create a ` token.
 
-        token_create("`").warning_list_untagged = warning_list_untagged;
+        snippet = "";
+        token_mega = token_create("`");
+        token_mega.warning_list_untagged = warning_list_untagged;
         from += 1;
 
 // Then loop, building up a string, possibly from many lines, until seeing
@@ -3274,28 +3279,17 @@ function jslint_phase2_lex(state) {
 
                 column += 2;
                 line_source = line_source.slice(2);
-                token_create("${");
+                opener = token_create("${");
 
 // Lex/loop through each token inside megastring-expression `${...}`.
 
-                while (true) {
-                    id = lex_token().id;
-                    if (id === "{") {
+// PR-xxx - Bugfix - Allow braces inside it, such as a function-body.
 
 // test_cause:
-// ["`${{", "lex_megastring", "expected_a_b", "{", 4]
+// ["`${{}}`", "lex_megastring", "(live)", "", 0]
 
-                        return stop_at(
-                            "expected_a_b",
-                            line,
-                            column - 1,
-                            "}",
-                            "{"
-                        );
-                    }
-                    if (id === "}") {
-                        break;
-                    }
+                while (opener_popped !== opener) {
+                    lex_token();
                 }
                 break;
             case "\\":
@@ -3323,7 +3317,7 @@ function jslint_phase2_lex(state) {
 
                 column += 1;
                 line_source = line_source.slice(1);
-                mode_mega = false;
+                token_mega = token_mega_outer;
                 return token_create("`");
             default:
 
@@ -3333,10 +3327,11 @@ function jslint_phase2_lex(state) {
                 if (read_line() === undefined) {
 
 // test_cause:
-// [" `0", "lex_megastring", "unclosed_mega", "", 2]
-// ["`", "lex_megastring", "unclosed_mega", "", 1]
+// [" `${`0`}", "lex_megastring", "unclosed_mega", "`", 2]
+// [" `0", "lex_megastring", "unclosed_mega", "`", 2]
+// ["`", "lex_megastring", "unclosed_mega", "`", 1]
 
-                    return stop_at("unclosed_mega", line_mega, from_mega);
+                    return stop("unclosed_mega", token_mega);
                 }
             }
         }
@@ -3348,7 +3343,20 @@ function jslint_phase2_lex(state) {
 // PR-390 - Add numeric-separator check.
 
         check_numeric_separator(prefix, column - prefix.length);
-        char_after();
+        if (prefix === ".") {
+
+// PR-xxx - Bugfix - Warn about '.5', and lint on.
+
+// test_cause:
+// [" .0", "lex_number", "expected_a_before_b", ".", 2]
+// [".0", "lex_number", "expected_a_before_b", ".", 1]
+// ["aa=0?.0:0", "lex_number", "expected_a_before_b", ".", 6]
+
+            warn_at("expected_a_before_b", line, column - 1, "0", ".");
+            char = ".";
+        } else {
+            char_after();
+        }
         switch (prefix === "0" && char.toLowerCase()) {
         case "b":
         case "o":
@@ -3378,7 +3386,7 @@ function jslint_phase2_lex(state) {
 // ["aa=0o7", "lex_number", "(live)", "", 0]
 // ["aa=0x1", "lex_number", "(live)", "", 0]
 
-            read_digits(char.toLowerCase(), mode_digits_numeric_separator);
+            read_digits(char.toLowerCase());
 
 // PR-351 - Ignore BigInt suffix 'n'.
 
@@ -3392,7 +3400,7 @@ function jslint_phase2_lex(state) {
             break;
         default:
             if (char === ".") {
-                read_digits("d", mode_digits_numeric_separator);
+                read_digits("d");
             }
             if (char === "E" || char === "e") {
 
@@ -3408,7 +3416,7 @@ function jslint_phase2_lex(state) {
 
                     char_before();
                 }
-                read_digits("d", mode_digits_numeric_separator);
+                read_digits("d");
             }
         }
 
@@ -3443,13 +3451,11 @@ function jslint_phase2_lex(state) {
 // Lex a regular expression literal.
 
         let flag;
-        let mode_regexp_multiline;
         let result;
         let value;
         mode_regexp = true;
 
         function lex_regexp_bracketed() {
-            let mode_regexp_range;
 
 // RegExp
 // Match a class.
@@ -3471,13 +3477,6 @@ function jslint_phase2_lex(state) {
 // ["aa=/[", "lex_regexp_bracketed", "(live)", "", 0]
 // ["aa=/[]/", "lex_regexp_bracketed", "(live)", "", 0]
 
-                    if (mode_regexp_range) {
-
-// test_cause:
-// ["aa=/[0-]/", "lex_regexp_bracketed", "unexpected_a", "-", 7]
-
-                        warn_at("unexpected_a", line, column - 2, "-");
-                    }
                     return char_after("]");
 
 // PR-362 - Relax regexp-warning against using <space>.
@@ -3499,6 +3498,7 @@ function jslint_phase2_lex(state) {
 // ["aa=/[-]/", "lex_regexp_bracketed", "expected_a_before_b", "-", 6]
 // ["aa=/[.^]/", "lex_regexp_bracketed", "expected_a_before_b", "^", 7]
 // ["aa=/[/", "lex_regexp_bracketed", "expected_a_before_b", "/", 6]
+// ["aa=/[0-]/", "lex_regexp_bracketed", "expected_a_before_b", "-", 7]
 // ["aa=/[\\\\/]/", "lex_regexp_bracketed", "expected_a_before_b", "/", 8]
 // ["aa=/[\\\\[]/", "lex_regexp_bracketed", "expected_a_before_b", "[", 8]
 
@@ -3511,11 +3511,11 @@ function jslint_phase2_lex(state) {
                     );
                     break;
                 case "\\":
-                    char_after_escape("BbDdSsWw-[]^");
+                    lex_regexp_escape("DdSsWw-[]^");
                     char_before();
                     break;
                 case "`":
-                    if (mode_mega) {
+                    if (token_mega) {
 
 // test_cause:
 // ["`${/[`]/}`", "lex_regexp_bracketed", "unexpected_a", "`", 6]
@@ -3525,16 +3525,29 @@ function jslint_phase2_lex(state) {
                     break;
                 }
                 char_after();
-                mode_regexp_range = false;
-                if (char === "-") {
+                if (char === "-" && line_source[0] !== "]") {
 
 // RegExp
 // Match a range of subclasses.
 
-                    mode_regexp_range = true;
                     char_after("-");
                 }
             }
+        }
+
+        function lex_regexp_escape(escape_char_list) {
+
+// PR-xxx - Bugfix - Allow ES2018-feature property-escape '\p{...}'. Without
+// flag 'u' or 'v' it is legal, but matches the letter 'p'.
+
+            const property = line_source.match(/^[Pp]\{[A-Z]\w*(?:=\w+)?\}/i);
+            if (!property) {
+                return char_after_escape(escape_char_list);
+            }
+            snippet += property[0];
+            column += property[0].length;
+            line_source = line_source.slice(property[0].length);
+            return char_after();
         }
 
         function lex_regexp_group() {
@@ -3542,37 +3555,22 @@ function jslint_phase2_lex(state) {
 // RegExp
 // Lex sequence of characters in regexp.
 
-            let modifier_seen = "";
-            switch (char) {
-            case "":
+            let modifier_seen;
+            let quantifier;
+            if (char === "" || char === ")") {
 
 // test_cause:
-// ["/ /", "lex_regexp_group", "expected_regexp_factor_a", "", 3]
-
-                warn_at("expected_regexp_factor_a", line, column - 0, char);
-                break;
-            case ")":
-
-// test_cause:
+// ["aa=/", "lex_regexp_group", "expected_regexp_factor_a", "", 4]
 // ["aa=/)", "lex_regexp_group", "expected_regexp_factor_a", ")", 5]
 // ["aa=/);", "lex_regexp_group", "expected_regexp_factor_a", ")", 5]
 
                 warn_at("expected_regexp_factor_a", line, column - 1, char);
-                break;
-            case "]":
-
-// test_cause:
-// ["aa=/]", "lex_regexp_group", "expected_regexp_factor_a", "]", 5]
-
-                warn_at("expected_regexp_factor_a", line, column - 1, char);
-                break;
             }
             while (true) {
                 switch (char) {
                 case "":
                 case ")":
                 case "/":
-                case "]":
                     return;
 
 // PR-362 - Relax regexp-warning against using <space>.
@@ -3586,12 +3584,6 @@ function jslint_phase2_lex(state) {
 //                     char_after();
 //                     break;
 
-                case "$":
-                    if (line_source[0] !== "/") {
-                        mode_regexp_multiline = true;
-                    }
-                    char_after();
-                    break;
                 case "(":
 
 // RegExp
@@ -3632,66 +3624,43 @@ function jslint_phase2_lex(state) {
 
 // PR-499 - Add ES2025-feature RegExp Modifiers.
 
-                        case "-":
-                        case "i":
-                        case "m":
-                        case "s":
-                            modifier_seen = char;
-                            char_after();
-                            while (true) {
-
-// A lone "-" adds and removes nothing, which v8 rejects - unlike "(?i-:".
-
-                                if (char === ":" && modifier_seen !== "-") {
-                                    char_after();
-                                    break;
-                                }
-                                switch (char) {
-                                case "-":
-                                case "i":
-                                case "m":
-                                case "s":
-                                    if (modifier_seen.includes(char)) {
+                        default:
+                            modifier_seen = "";
+                            while (["-", "i", "m", "s"].includes(char)) {
+                                if (modifier_seen.includes(char)) {
 
 // test_cause:
 // ["aa=/(?--:x)/", "lex_regexp_group", "unexpected_a_after_b", "(?-", 8]
 // ["aa=/(?ii:x)/", "lex_regexp_group", "unexpected_a_after_b", "(?i", 8]
+// ["aa=/(?imi:x)/", "lex_regexp_group", "unexpected_a_after_b", "(?im", 9]
 
-                                        warn_at(
-                                            "unexpected_a_after_b",
-                                            line,
-                                            column - 1,
-                                            snippet.slice(-1),
-                                            snippet.slice(0, -1)
-                                        );
-                                    }
-                                    modifier_seen += char;
-                                    char_after();
-                                    break;
-                                default:
-
-// End of line inside (?flags - report the missing ":" the way char_after does.
-
-                                    if (char === "") {
-                                        return char_after(":");
-                                    }
-
-// test_cause:
-// ["aa=/(?-.", "lex_regexp_group", "unexpected_a_after_b", "(?-", 8]
-// ["aa=/(?-.)/", "lex_regexp_group", "unexpected_a_after_b", "(?-", 8]
-// ["aa=/(?-:x)/", "lex_regexp_group", "unexpected_a_after_b", "(?-", 8]
-
-                                    return stop_at(
+                                    warn_at(
                                         "unexpected_a_after_b",
                                         line,
                                         column - 1,
-                                        snippet.slice(-1),
+                                        char,
                                         snippet.slice(0, -1)
                                     );
                                 }
+                                modifier_seen += char;
+                                char_after();
                             }
-                            break;
-                        default:
+
+// A lone "-" adds and removes nothing, which v8 rejects - unlike "(?i-:".
+
+                            if (char === ":" && modifier_seen === "-") {
+
+// test_cause:
+// ["aa=/(?-:x)/", "lex_regexp_group", "unexpected_a_after_b", "(?-", 8]
+
+                                return stop_at(
+                                    "unexpected_a_after_b",
+                                    line,
+                                    column - 1,
+                                    char,
+                                    snippet.slice(0, -1)
+                                );
+                            }
                             char_after(":");
                         }
                         break;
@@ -3706,6 +3675,7 @@ function jslint_phase2_lex(state) {
                 case "*":
                 case "+":
                 case "?":
+                case "]":
                 case "{":
                 case "}":
 
@@ -3713,12 +3683,18 @@ function jslint_phase2_lex(state) {
 // ["aa=/+/", "lex_regexp_group", "expected_a_before_b", "+", 5]
 // ["aa=/.**/", "lex_regexp_group", "expected_a_before_b", "*", 7]
 // ["aa=/?/", "lex_regexp_group", "expected_a_before_b", "?", 5]
+// ["aa=/]/", "lex_regexp_group", "expected_a_before_b", "]", 5]
+// ["aa=/a]0}/", "lex_regexp_group", "expected_a_before_b", "]", 6]
+// ["aa=/aa{,3}/", "lex_regexp_group", "expected_a_before_b", "{", 7]
+// ["aa=/aa{/", "lex_regexp_group", "expected_a_before_b", "{", 7]
+// ["aa=/a{1/", "lex_regexp_group", "expected_a_before_b", "{", 6]
 // ["aa=/{/", "lex_regexp_group", "expected_a_before_b", "{", 5]
 // ["aa=/}/", "lex_regexp_group", "expected_a_before_b", "}", 5]
 
                     warn_at(
                         "expected_a_before_b",
-                        line, column - 1,
+                        line,
+                        column - 1,
                         "\\",
                         char
                     );
@@ -3734,16 +3710,10 @@ function jslint_phase2_lex(state) {
 
 // PR-437 - Add grammar for regexp-named-backreference.
 
-                    char_after_escape("BbDdSsWw^${}[]():=!.|*+?k");
-                    break;
-                case "^":
-                    if (snippet !== "^") {
-                        mode_regexp_multiline = true;
-                    }
-                    char_after();
+                    lex_regexp_escape("BDdSsWw^${}[]():=!.|*+?k");
                     break;
                 case "`":
-                    if (mode_mega) {
+                    if (token_mega) {
 
 // test_cause:
 // ["`${/`/}`", "lex_regexp_group", "unexpected_a", "`", 5]
@@ -3759,39 +3729,34 @@ function jslint_phase2_lex(state) {
 // RegExp
 // Match an optional quantifier.
 
-                switch (char) {
-                case "*":
-                case "+":
-                    if (char_after(char) === "?") {
+// PR-xxx - Bugfix - Warn, not stop, on '{' that starts no quantifier, 'aa{bb}'.
+
+                quantifier = char;
+                if (
+                    char === "*" ||
+                    char === "+" ||
+                    char === "?" ||
+                    (char === "{" && (/^\d+(?:,\d*)?\}/).test(line_source))
+                ) {
+                    while (quantifier === "{" && char !== "}") {
+                        char_after();
+                    }
+                    if (char_after() === "?") {
 
 // test_cause:
 // ["aa=/.*?/", "lex_regexp_group", "(live)", "", 0]
 // ["aa=/.+?/", "lex_regexp_group", "(live)", "", 0]
 
-                        char_after("?");
-                    }
-                    break;
-                case "?":
-                    if (char_after("?") === "?") {
+                        if (quantifier === "?" || quantifier === "{") {
 
 // test_cause:
 // ["aa=/.??/", "lex_regexp_group", "unexpected_a", "?", 7]
-
-                        warn_at("unexpected_a", line, column - 1, char);
-                        char_after("?");
-                    }
-                    break;
-                case "{":
-                    read_digits("d", mode_digits_regexp_quantifier);
-                    if (char_after("}") === "?") {
-
-// test_cause:
 // ["aa=/.{0}?/", "lex_regexp_group", "unexpected_a", "?", 9]
 
-                        warn_at("unexpected_a", line, column - 1, char);
+                            warn_at("unexpected_a", line, column - 1, char);
+                        }
                         char_after("?");
                     }
-                    break;
                 }
             }
         }
@@ -3805,131 +3770,64 @@ function jslint_phase2_lex(state) {
         if (char === "=") {
 
 // test_cause:
-// ["aa=/=/", "lex_regexp", "expected_a_before_b", "=", 5]
+// ["aa=/=/", "lex_regexp", "expected_a_b", "=", 5]
 
-            warn_at("expected_a_before_b", line, column - 1, "\\", "=");
+            warn_at("expected_a_b", line, column - 1, "[=]", "=");
         }
         lex_regexp_group();
 
 // RegExp
-// Remove last character from snippet.
+// Make sure there is a closing slash, which is not part of <value>.
 
-        snippet = snippet.slice(0, -1);
-
-// RegExp
-// Make sure there is a closing slash.
-
-        value = snippet;
+        value = snippet.slice(0, -1);
         char_after("/");
 
 // RegExp
 // Create flag.
 
-        flag = empty();
-        while (
-
-// Regexp
-// char is a letter.
-
-            (char >= "a" && char <= "z\uffff") ||
-            (char >= "A" && char <= "Z\uffff")
-        ) {
+        flag = "";
+        while ((/[A-Za-z]/).test(char)) {
 
 // RegExp
 // Process dangling flag letters.
 
-            switch (!flag[char] && char) {
-
-// PR-499 - Add ES2022-feature RegExp Match Indices.
-
-            case "d":
-
-// test_cause:
-// ["aa=/./d", "lex_regexp", "(live)", "", 0]
-
-                break;
-            case "g":
-                break;
-            case "i":
-                break;
-            case "m":
-                break;
-
-// PR-499 - Add ES2018-feature s (dotall) flag for regular expressions.
-
-            case "s":
-
-// test_cause:
-// ["aa=/./s", "lex_regexp", "(live)", "", 0]
-
-                break;
-            case "u":
-                if (
-                    flag.v //jslint-ignore-line
-                ) {
-
-// test_cause:
-// ["aa=/./vu", "lex_regexp", "unexpected_a", "u", 8]
-// ["aa=/./vu;", "lex_regexp", "unexpected_a", "u", 8]
-
-                    warn_at("unexpected_a", line, column - 1, char);
-                }
-                break;
-
-// PR-499 - Add ES2024-feature RegExp v flag with set-notation + str-properties.
-
-            case "v":
+            if (
+                flag.includes(char) ||
+                !"dgimsuvy".includes(char) ||
 
 // "u" and "v" select different grammars, so v8 rejects the pair.
 
-                if (
-                    flag.u //jslint-ignore-line
-                ) {
+                ("uv".includes(char) && (/[uv]/).test(flag))
+            ) {
 
 // test_cause:
-// ["aa=/./uv", "lex_regexp", "unexpected_a", "v", 8]
-
-                    warn_at("unexpected_a", line, column - 1, char);
-                }
-                break;
-            case "y":
-
-// test_cause:
-// ["aa=/./gimuy", "lex_regexp", "(live)", "", 0]
-
-                break;
-            default:
-
-// test_cause:
+// ["aa=/./G", "lex_regexp", "unexpected_a", "G", 7]
 // ["aa=/./gg", "lex_regexp", "unexpected_a", "g", 8]
+// ["aa=/./uv", "lex_regexp", "unexpected_a", "v", 8]
+// ["aa=/./vu", "lex_regexp", "unexpected_a", "u", 8]
+// ["aa=/./vu;", "lex_regexp", "unexpected_a", "u", 8]
 // ["aa=/./z", "lex_regexp", "unexpected_a", "z", 7]
 
                 warn_at("unexpected_a", line, column - 1, char);
             }
-            flag[char] = true;
+            flag += char;
             char_after();
         }
         char_before();
-        if (char === "/" || char === "*") {
-
-// test_cause:
-// ["aa=/.//", "lex_regexp", "unexpected_a", "/", 7]
-
-            return stop_at("unexpected_a", line, column - 0, char);
-        }
-        result = token_create("(regexp)", char);
+        result = token_create("(regexp)", value);
         result.flag = flag;
-        result.value = value;
         if (
-            mode_regexp_multiline &&
-            !flag.m //jslint-ignore-line
+            (/^(?:[^\\]|\\.)*?\\[Ppu]\{/).test(value) &&
+            !(/[uv]/).test(flag)
         ) {
 
 // test_cause:
-// ["aa=/$^/", "lex_regexp", "missing_m", "", 7]
-// ["aa=/$^/;", "lex_regexp", "missing_m", "", 7]
+// ["aa=/[\\P{L}]/", "lex_regexp", "missing_u", "", 12]
+// ["aa=/\\p{L}/", "lex_regexp", "missing_u", "", 10]
+// ["aa=/\\u{41}/", "lex_regexp", "missing_u", "", 11]
+// ["aa=/aa\\p{L}/", "lex_regexp", "missing_u", "", 12]
 
-            warn_at("missing_m", line, column - 1);
+            warn_at("missing_u", line, column - 1);
         }
         return result;
     }
@@ -3945,12 +3843,15 @@ function jslint_phase2_lex(state) {
 // object, so it is likely that we can get away with it. We avoided the worst
 // cases by eliminating automatic semicolon insertion.
 
+// A property-name is an operand, 'aa.do / bb', so treat it like a string.
+
+        const id = (
+            token_prv_expr.dot
+            ? "(string)"
+            : token_prv_expr.id
+        );
         let the_token;
-        switch (
-            token_prv_expr.identifier &&
-            !token_prv_expr.dot &&
-            token_prv_expr.id
-        ) {
+        switch (id) {
         case "case":
         case "delete":
         case "in":
@@ -3959,7 +3860,6 @@ function jslint_phase2_lex(state) {
         case "typeof":
         case "void":
         case "yield":
-            the_token = lex_regexp();
 
 // test_cause:
 // ["case /./", "lex_slash_or_regexp", "unexpected_a", "(regexp)", 6]
@@ -3971,31 +3871,20 @@ function jslint_phase2_lex(state) {
 // ["void /./", "lex_slash_or_regexp", "unexpected_a", "(regexp)", 6]
 // ["yield /./", "lex_slash_or_regexp", "unexpected_a", "(regexp)", 7]
 
-            return stop("unexpected_a", the_token);
-        case "return":
-
-// test_cause:
-// ["function aa(){return /./;}", "lex_slash_or_regexp", "(live)", "", 0]
-
-            return lex_regexp();
+            return stop("unexpected_a", lex_regexp());
         }
-        switch (!token_prv_expr.identifier && token_prv_expr.id.slice(-1)) {
-        case "!":
-        case "%":
-        case "&":
-        case "*":
-        case "+":
-        case "-":
-        case "/":
-        case ";":
-        case "<":
-        case ">":
-        case "^":
-        case "{":
-        case "|":
-        case "}":
-        case "~":
+
+// PR-xxx - Bugfix - 'aa++ / bb' is a division, and 'throw /aa/' a regexp.
+
+        if (
+            [
+                "(global)", "await", "default", "do", "else", "of", "return",
+                "throw"
+            ].includes(id) ||
+            !(/(?:[\w$)\]`]|\+\+|--|^\.)$/).test(id)
+        ) {
             the_token = lex_regexp();
+            if (!(/[(,:=?\[]$|^return$/).test(id)) {
 
 // test_cause:
 // ["!/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
@@ -4003,25 +3892,27 @@ function jslint_phase2_lex(state) {
 // ["&/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["+/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["-/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
+// ["..././", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 4]
+// ["/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 1]
 // ["0 * /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 5]
 // ["0 / /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 5]
 // [";/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["</./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // [">/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["^/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
+// ["await /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 7]
+// ["default /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 9]
+// ["do /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 4]
+// ["else /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 6]
+// ["of /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 4]
+// ["throw /./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 7]
 // ["{/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["|/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["}/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 // ["~/./", "lex_slash_or_regexp", "wrap_regexp", "(regexp)", 2]
 
-            warn("wrap_regexp", the_token);
-            return the_token;
-        case "(":
-        case ",":
-        case ":":
-        case "=":
-        case "?":
-        case "[":
+                warn("wrap_regexp", the_token);
+            }
 
 // test_cause:
 // ["(/./", "lex_slash_or_regexp", "(live)", "", 0]
@@ -4030,19 +3921,28 @@ function jslint_phase2_lex(state) {
 // ["=/./", "lex_slash_or_regexp", "(live)", "", 0]
 // ["?/./", "lex_slash_or_regexp", "(live)", "", 0]
 // ["aa[/./", "lex_slash_or_regexp", "(live)", "", 0]
+// ["function aa(){return /./;}", "lex_slash_or_regexp", "(live)", "", 0]
 
-            return lex_regexp();
+            return the_token;
         }
         if (line_source[0] === "=") {
-            snippet = "/=";
-            column += 1;
-            line_source = line_source.slice(1);
+            char_after();
 
 // test_cause:
 // ["0/=0", "lex_slash_or_regexp", "unexpected_a", "/=", 2]
 
             warn_at("unexpected_a", line, column - 2, "/=");
         }
+
+// test_cause:
+// ["$/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["A0/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["`aa`/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["aa++/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["aa--/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["aa.do/0", "lex_slash_or_regexp", "(live)", "", 0]
+// ["aa[0]/0", "lex_slash_or_regexp", "(live)", "", 0]
+
         return token_create(snippet);
     }
 
@@ -4076,7 +3976,7 @@ function jslint_phase2_lex(state) {
                 char_after_escape(quote);
                 break;
             case "`":
-                if (mode_mega) {
+                if (token_mega) {
 
 // test_cause:
 // ["`${\"`\"}`", "lex_string", "unexpected_a", "`", 5]
@@ -4113,14 +4013,14 @@ function jslint_phase2_lex(state) {
                 from = 0;
                 if (line_source === undefined) {
                     return (
-                        mode_mega
+                        token_mega
 
 // test_cause:
-// [" `${//}`", "lex_token", "unclosed_mega", "", 2]
-// ["`${//}`", "lex_token", "unclosed_mega", "", 1]
+// [" `${//}`", "lex_token", "unclosed_mega", "`", 2]
+// ["`${//}`", "lex_token", "unclosed_mega", "`", 1]
 
-                        ? stop_at("unclosed_mega", line_mega, from_mega)
-                        : line_disable !== undefined
+                        ? stop("unclosed_mega", token_mega)
+                        : line_disable
 
 // test_cause:
 // ["/*jslint-disable*/", "lex_token", "unclosed_disable", "", 1]
@@ -4142,8 +4042,8 @@ function jslint_phase2_lex(state) {
             if (!match) {
 
 // test_cause:
-// ["#", "lex_token", "unexpected_char_a", "#", 1]
-// ["aa=#0", "lex_token", "unexpected_char_a", "#", 4]
+// ["@", "lex_token", "unexpected_char_a", "@", 1]
+// ["aa=@0", "lex_token", "unexpected_char_a", "@", 4]
 
                 return stop_at(
                     "unexpected_char_a",
@@ -4312,7 +4212,7 @@ function jslint_phase2_lex(state) {
         return true;
     }
 
-    function read_digits(base, mode) {
+    function read_digits(base, mode_unicode_escape) {
         let digits = line_source.match(
             base === "b"
 
@@ -4330,16 +4230,7 @@ function jslint_phase2_lex(state) {
             ? jslint_rgx_digits_hexs
             : jslint_rgx_digits_decimals
         )[0];
-        if (
-            (
-                digits.length === 0 &&
-                (
-                    mode === mode_digits_numeric_separator ||
-                    (mode === mode_digits_unicode_escape && char === "{")
-                )
-            ) ||
-            digits[0] === "_"
-        ) {
+        if (digits.length === 0 || digits[0] === "_") {
 
 // test_cause:
 // ["0x", "read_digits", "expected_digits_after_a", "0x", 2]
@@ -4352,7 +4243,7 @@ function jslint_phase2_lex(state) {
 
 // PR-390 - Add numeric-separator check.
 
-        if (mode === mode_digits_numeric_separator) {
+        if (!mode_unicode_escape) {
             check_numeric_separator(digits, column);
         } else if (digits.indexOf("_") >= 0) {
 
@@ -4369,56 +4260,19 @@ function jslint_phase2_lex(state) {
         snippet += digits;
         column += digits.length;
         line_source = line_source.slice(digits.length);
-        switch (mode) {
-        case mode_digits_regexp_quantifier:
-            if (digits.length === 0) {
-
-// test_cause:
-// ["aa=/aa{/", "read_digits", "expected_a_before_b", ",", 8]
-
-                warn_at("expected_a_before_b", line, column - 0, "0", ",");
-            }
-            if (line_source[0] === ",") {
-
-// test_cause:
-// ["aa=/.{,/", "read_digits", "(live)", "", 0]
-
-                char_after();
-
-// Recurse read_digits.
-
-                read_digits("d", undefined);
-                return;
-            }
-            break;
-
-        case mode_digits_unicode_escape:
 
 // PR-513 - Check the code point's value, not its digit count. '\u{10FFFF}' and
 // '\u{000041}' are legal. Above 10FFFF a string is a SyntaxError, and a regexp
 // without flag 'u' reads '\u{110000}' as 'u' repeated. Both lint on, so warn.
-// A megastring's '\u' gets here too. <char> is '{' only for '\u{...}'.
 
-            if (char !== "{") {
-                if (digits.length < 4) {
-
-// test_cause:
-// ["\"\\u0\"", "read_digits", "expected_four_digits", "", 5]
-// ["\"\\u0\";", "read_digits", "expected_four_digits", "", 5]
-// ["`\\u0`", "read_digits", "expected_four_digits", "", 5]
-
-                    warn_at("expected_four_digits", line, column - 0);
-                }
-            } else if (Number.parseInt(digits, 16) > 0x10ffff) {
+        if (mode_unicode_escape && Number.parseInt(digits, 16) > 0x10ffff) {
 
 // test_cause:
 // ["\"\\u{110000}\"", "read_digits", "too_many_digits", "", 11]
 // ["`\\u{110000}`", "read_digits", "too_many_digits", "", 11]
 // ["aa=/\\u{110000}/", "read_digits", "too_many_digits", "", 14]
 
-                warn_at("too_many_digits", line, column - 0);
-            }
-            break;
+            warn_at("too_many_digits", line, column - 0);
         }
         char_after();
     }
@@ -4432,7 +4286,7 @@ function jslint_phase2_lex(state) {
         if (
             !option_dict.long &&
             line_whole.length > 80 &&
-            line_disable === undefined &&
+            !line_disable &&
             !state.mode_json &&
             token_1 &&
             !mode_regexp
@@ -4440,6 +4294,7 @@ function jslint_phase2_lex(state) {
 
 // test_cause:
 // ["/////////////////////////////////////////////////////////////////////////////////", "read_line", "too_long", "", 1] //jslint-ignore-line
+// ["aa=/./;\n/////////////////////////////////////////////////////////////////////////////////", "read_line", "too_long", "", 1] //jslint-ignore-line
 
             warn_at("too_long", line, 0);
         }
@@ -4448,7 +4303,7 @@ function jslint_phase2_lex(state) {
         mode_regexp = false;
         line_source = undefined;
         line_whole = "";
-        if (line_list[line] === undefined) {
+        if (!line_list[line]) {
             return line_source;
         }
         line_source = line_list[line].line_source;
@@ -4466,7 +4321,7 @@ function jslint_phase2_lex(state) {
 
             line_disable = line;
         } else if (line_source === "/*jslint-enable*/") {
-            if (line_disable === undefined) {
+            if (!line_disable) {
 
 // test_cause:
 // ["/*jslint-enable*/", "read_line", "unopened_enable", "", 1]
@@ -4484,7 +4339,7 @@ function jslint_phase2_lex(state) {
 
             line_list[line].directive_ignore_line = true;
         }
-        if (line_disable !== undefined) {
+        if (line_disable) {
 
 // test_cause:
 // ["
@@ -4559,14 +4414,6 @@ function jslint_phase2_lex(state) {
                 artifact(token_prv),
                 artifact(the_token)
             );
-        }
-        if (token_prv.id === "." && id === "(number)") {
-
-// test_cause:
-// [" .0", "token_create", "expected_a_before_b", ".", 2]
-// [".0", "token_create", "expected_a_before_b", ".", 1]
-
-            warn("expected_a_before_b", token_prv, "0", ".");
         }
 
 // PR-522 - Bugfix - A keyword after '?.' is a name too, so the slash in
@@ -4650,11 +4497,15 @@ function jslint_phase2_lex(state) {
 
 // PR-522 - A dangling '}' closes nothing, so forget the last opener. Else
 // 'let bb} = aa' marked an earlier, closed '{' as a pattern.
+// PR-xxx - Look past any unclosed '(' or '[', so '`${aa(bb}`' ends at its '}',
+// but keep them, so the ')' in 'aa(bb}cc)' is not warned instead of the '}'.
 
-            opener_popped = empty();
-            if (opener_stack[0]?.id === "{" || opener_stack[0]?.id === "${") {
-                opener_popped = opener_stack.shift();
-            }
+            opener_popped = opener_stack.find(function (opener) {
+                return opener.id === "{" || opener.id === "${";
+            }) || empty();
+            opener_stack = opener_stack.filter(function (opener) {
+                return opener !== opener_popped;
+            });
             break;
         }
         switch (token_prv_expr.id + " " + id) {
@@ -4718,9 +4569,14 @@ function jslint_phase2_lex(state) {
 
     option_set_item("ecma", true);
     Object.keys(option_dict).sort().forEach(function (key) {
+
+// Not truthiness - 'false' is truthy.
+
         option_set_item(key, option_dict[key] === true);
     });
-    object_assign_from_list(global_dict, global_list, "user-defined");
+    for (const key of global_list) {
+        global_dict[key] = "user-defined";
+    }
 
 // Scan first line for "#!" and ignore it.
 
@@ -4831,7 +4687,7 @@ function jslint_phase3_parse(state) {
 
             anon = (
                 (
-                    syntax_dict[token_now.id] === undefined ||
+                    !syntax_dict[token_now.id] ||
                     token_now.id === "default" ||
                     token_prv.id === "." ||
                     token_prv.id === "?." ||
@@ -4852,12 +4708,15 @@ function jslint_phase3_parse(state) {
 
 // Attempt to match token_nxt with an expected id.
 
-        if (id !== undefined && token_nxt.id !== id) {
+        if (id && token_nxt.id !== id) {
             return (
-                match === undefined
+                !match
 
 // test_cause:
+// ["`${[0}`", "advance", "expected_a_b", "}", 6]
 // ["aa={};bb}=0", "advance", "expected_a_b", "}", 9]
+// ["const aa;", "advance", "expected_a_b", ";", 9]
+// ["let aa of 0", "advance", "expected_a_b", "of", 8]
 // ["let[...aa=0]=0", "advance", "expected_a_b", "=", 10]
 // ["let{...aa=0}=0", "advance", "expected_a_b", "=", 10]
 // ["let{\"aa\"}=0", "advance", "expected_a_b", "}", 9]
@@ -4867,6 +4726,8 @@ function jslint_phase3_parse(state) {
                 ? stop("expected_a_b", token_nxt, id, artifact())
 
 // test_cause:
+// ["`${(0}`", "advance", "expected_a_b_from_c_d", "(", 6]
+// ["aa(bb}cc)", "advance", "expected_a_b_from_c_d", "(", 6]
 // ["{\"aa\":0", "advance", "expected_a_b_from_c_d", "{", 7]
 
                 : stop(
@@ -4946,7 +4807,7 @@ function jslint_phase3_parse(state) {
 // PR-522 - Bugfix - Only '=' takes a pattern, whose targets <name_parse> has
 // checked. '[aa] += bb' and '([aa]) = bb' are SyntaxErrors.
 
-            if (the_token.name_list === undefined) {
+            if (!the_token.name_list) {
                 check_mutation(left);
             }
             return the_token;
@@ -5059,13 +4920,12 @@ function jslint_phase3_parse(state) {
 // <name>, is a constant.
 
         let key;
-        if (
-            value.id === "(number)" ||
-            value.id === "(string)" ||
-            value.id === "false" ||
-            value.id === "null" ||
-            value.id === "true"
-        ) {
+        switch (value.id) {
+        case "(number)":
+        case "(string)":
+        case "false":
+        case "null":
+        case "true":
 
 // PR-519 - Warn constant-key computed property-name. One way to write a
 // constant key: '{"aa": bb}', not '{["aa"]: bb}'.
@@ -5098,6 +4958,7 @@ function jslint_phase3_parse(state) {
                 ))
                 : key
             ), `[${key}]`);
+            break;
         }
     }
 
@@ -5151,7 +5012,6 @@ function jslint_phase3_parse(state) {
 //      e[b]
 //      v
 
-        const the_optional = optional_chain(the_thing);
         if (
             the_thing.arity !== "variable" &&
             the_thing.id !== "." &&
@@ -5171,19 +5031,19 @@ function jslint_phase3_parse(state) {
 // [";[null]=0", "check_mutation", "bad_assignment_a", "null", 3]
 
             warn("bad_assignment_a", the_thing);
-        } else if (the_optional) {
+        } else {
 
 // PR-514 - Bugfix - An optional-chain is never an assignment target, so
 // 'aa?.bb.cc = 0' and 'aa?.[bb] = 0' are SyntaxErrors too, even in parens.
 
 // test_cause:
-// [";(aa?.[aa])=0", "check_mutation", "bad_assignment_a", "?.", 7]
-// ["aa?.[aa]=0", "check_mutation", "bad_assignment_a", "?.", 5]
-// ["aa?.aa().aa=0", "check_mutation", "bad_assignment_a", "?.", 3]
-// ["aa?.aa.aa=0", "check_mutation", "bad_assignment_a", "?.", 3]
-// ["aa?.aa[0].aa=0", "check_mutation", "bad_assignment_a", "?.", 3]
+// [";(aa?.[aa])=0", "check_optional", "bad_assignment_a", "?.", 7]
+// ["aa?.[aa]=0", "check_optional", "bad_assignment_a", "?.", 5]
+// ["aa?.aa().aa=0", "check_optional", "bad_assignment_a", "?.", 3]
+// ["aa?.aa.aa=0", "check_optional", "bad_assignment_a", "?.", 3]
+// ["aa?.aa[0].aa=0", "check_optional", "bad_assignment_a", "?.", 3]
 
-            warn("bad_assignment_a", the_optional, "?.");
+            check_optional(the_thing, "bad_assignment_a");
         }
     }
 
@@ -5201,6 +5061,39 @@ function jslint_phase3_parse(state) {
 
             warn("unexpected_at_top_level_a", thing);
         }
+    }
+
+    function check_optional(thing, code = "unexpected_a") {
+
+// PR-514 - This function will warn the '?.', or the '[' or '(' marked optional
+// after it, of an optional-chain ending at <thing>. The spec forbids one as an
+// assignment target, and unless wrapped, as a 'new' callee or a template tag,
+// whose callers pass false for a wrapped one.
+
+        while (thing.id !== "?." && !thing.optional) {
+            if (
+                thing.arity !== "binary" ||
+                !["(", ".", "["].includes(thing.id)
+            ) {
+
+// test_cause:
+// ["aa``", "check_optional", "(live)", "", 0]
+
+                return;
+            }
+            thing = thing.expression[0] || thing.expression;
+
+// Parens end the chain, so '(aa?.bb).cc = 0' is allowed.
+
+            if (thing.wrapped) {
+
+// test_cause:
+// ["(aa?.aa).aa=0", "check_optional", "(live)", "", 0]
+
+                return;
+            }
+        }
+        warn(code, thing, "?.");
     }
 
     function check_ordered(type, token_list) {
@@ -5414,7 +5307,7 @@ function jslint_phase3_parse(state) {
         advance("(");
         the_value = parse_expression(0);
         advance(")");
-        if (the_value.wrapped === true) {
+        if (the_value.wrapped) {
 
 // test_cause:
 // ["while((0)){}", "condition", "unexpected_a", "(", 6]
@@ -5552,6 +5445,9 @@ function jslint_phase3_parse(state) {
             ? value
             : function () {
                 token_now.constant = true;
+
+// Not truthiness - false and null are values.
+
                 if (value !== undefined) {
                     token_now.value = value;
                 }
@@ -5684,11 +5580,11 @@ function jslint_phase3_parse(state) {
 
 // test_cause:
 // ["((aa)=>0).aa", "check_left", "unexpected_a", ".", 10]
-// ["(/./)?.0", "check_left", "unexpected_a", "?.", 6]
+// ["(/./)?.aa", "check_left", "unexpected_a", "?.", 6]
 // ["(\"\").aa", "check_left", "unexpected_a", ".", 5]
 // ["({aa:{bb}.cc}=0)", "check_left", "unexpected_a", ".", 10]
 // ["\"\".aa", "check_left", "unexpected_a", ".", 3]
-// ["\"aa\"?.0", "check_left", "unexpected_a", "?.", 5]
+// ["\"aa\"?.aa", "check_left", "unexpected_a", "?.", 5]
 // ["aa=[]?.aa", "check_left", "unexpected_a", "?.", 6]
 // ["new aa``.aa()", "check_left", "unexpected_a", ".", 9]
 // ["new aa``?.aa()", "check_left", "unexpected_a", "?.", 9]
@@ -5708,7 +5604,7 @@ function jslint_phase3_parse(state) {
 // ["aa?.[bb]", "infix_dot", "(live)", "", 0]
 
 // PR-514 - Bugfix - The '?.' token leaves the tree here, so mark the '[' or '('
-// that follows it, for <optional_chain>.
+// that follows it, for <check_optional>.
 
             name.optional = true;
             return left;
@@ -5716,10 +5612,10 @@ function jslint_phase3_parse(state) {
         if (!name.identifier) {
 
 // test_cause:
-// ["(0+0)?.0", "infix_dot", "expected_identifier_a", "0", 8]
-// ["(0+0)?.0;", "infix_dot", "expected_identifier_a", "0", 8]
-// ["aa.0", "infix_dot", "expected_identifier_a", "0", 4]
-// ["aa?.0", "infix_dot", "expected_identifier_a", "0", 5]
+// ["(0+0)?.;", "infix_dot", "expected_identifier_a", ";", 8]
+// ["aa./", "infix_dot", "expected_identifier_a", "/", 4]
+// ["aa.;", "infix_dot", "expected_identifier_a", ";", 4]
+// ["aa?.;", "infix_dot", "expected_identifier_a", ";", 5]
 
             return stop("expected_identifier_a", name);
         }
@@ -5761,15 +5657,12 @@ function jslint_phase3_parse(state) {
     }
 
     function infix_grave(left) {
-        const the_optional = !left.wrapped && optional_chain(left);
         const the_tick = prefix_tick(true);
-        if (the_optional) {
 
 // test_cause:
-// ["aa?.aa``", "infix_grave", "unexpected_a", "?.", 3]
+// ["aa?.aa``", "check_optional", "unexpected_a", "?.", 3]
 
-            warn("unexpected_a", the_optional, "?.");
-        }
+        check_optional(!left.wrapped && left);
 
 // test_cause:
 // ["0``", "check_left", "unexpected_a", "`", 2]
@@ -5783,7 +5676,13 @@ function jslint_phase3_parse(state) {
         const the_token = token_now;
         let name;
         let the_subscript = parse_expression(0);
-        if (the_subscript.id === "(string)" || the_subscript.id === "`") {
+
+// A template with '${', or with a tag, is not a constant key.
+
+        if (
+            the_subscript.id === "(string)" ||
+            (the_subscript.id === "`" && the_subscript.expression.length === 0)
+        ) {
             name = survey(the_subscript);
 
 // PR-404 - Add new sub-directive "subscript" to play nice with Google Closure.
@@ -5799,7 +5698,8 @@ function jslint_phase3_parse(state) {
 
 // PR-519 - Allow subscript of an array- or object-literal, '[aa, bb][cc]' and
 // '{aa: bb}[cc]'. Inline is the one way for a single-use lookup [owner]. A
-// constant key '[aa]["aa"]' still warns, as its dot notation would.
+// constant key '[aa]["aa"]' still warns, as its dot notation would, and so does
+// '[aa][""]', whose <name> is ''.
 
 // test_cause:
 // ["aa=[aa][0]", "infix_lbracket", "(live)", "", 0]
@@ -5809,6 +5709,7 @@ function jslint_phase3_parse(state) {
 
 // test_cause:
 // ["0[0]", "check_left", "unexpected_a", "[", 2]
+// ["aa=[aa][\"\"]", "check_left", "unexpected_a", "[", 8]
 // ["aa=[aa][\"aa\"]", "check_left", "unexpected_a", "[", 8]
 
             check_left(left, the_token);
@@ -5860,11 +5761,11 @@ function jslint_phase3_parse(state) {
         advance(")", the_paren);
         if (the_paren.expression.length === 2) {
             if (
-                the_argument.wrapped === true &&
+                the_argument.wrapped &&
 
 // PR-483 - Allow parenthesis after ellipsis inside a function call.
 
-                the_argument.ellipsis !== true
+                !the_argument.ellipsis
             ) {
 
 // test_cause:
@@ -5895,6 +5796,7 @@ function jslint_phase3_parse(state) {
 
 // test_cause:
 // ["0?0:0", "infix_ternary", "use_open", "?", 2]
+// ["`${0?0:0}`", "infix_ternary", "use_open", "?", 5]
 // ["aa=0?aa=0:0", "infix_ternary", "use_open", "?", 5]
 
             warn("use_open", the_token);
@@ -6030,7 +5932,7 @@ function jslint_phase3_parse(state) {
 
 // Reserved words may not be declared.
 
-        if (syntax_dict[id] !== undefined && id !== "ignore") {
+        if (syntax_dict[id] && id !== "ignore") {
 
 // test_cause:
 // ["let undefined", "name_declare", "reserved_a", "undefined", 5]
@@ -6156,39 +6058,6 @@ function jslint_phase3_parse(state) {
         }
     }
 
-    function optional_chain(thing) {
-
-// PR-514 - This function will return the '?.' token, or the '[' or '(' token
-// marked <optional> after a '?.', of an optional-chain ending at <thing>. The
-// spec forbids such a chain as an assignment target, and unless wrapped, as the
-// callee of 'new' and the tag of a template.
-
-        while (thing.id !== "?." && !thing.optional) {
-            if (
-                thing.arity !== "binary" ||
-                !["(", ".", "["].includes(thing.id)
-            ) {
-
-// test_cause:
-// ["aa+aa=0", "optional_chain", "(live)", "", 0]
-
-                return;
-            }
-            thing = thing.expression[0] || thing.expression;
-
-// Parens end the chain, so '(aa?.bb).cc = 0' is allowed.
-
-            if (thing.wrapped) {
-
-// test_cause:
-// ["(aa?.aa).aa=0", "optional_chain", "(live)", "", 0]
-
-                return;
-            }
-        }
-        return thing;
-    }
-
     function parse_comma_list(parse_item) {
 
 // This function will parse comma-separated items, without their brackets, until
@@ -6283,7 +6152,7 @@ function jslint_phase3_parse(state) {
             advance();
         }
         the_symbol = syntax_dict[token_now.id];
-        if (the_symbol !== undefined && the_symbol.nud_prefix !== undefined) {
+        if (the_symbol?.nud_prefix) {
 
 // test_cause:
 // ["0", "parse_expression", "(live)", "", 0]
@@ -6300,7 +6169,7 @@ function jslint_phase3_parse(state) {
 
 // test_cause:
 // ["!", "parse_expression", "unexpected_a", "(end)", 1]
-// ["/./", "parse_expression", "unexpected_a", "/", 1]
+// ["if(0)/=", "parse_expression", "unexpected_a", "/=", 6]
 // ["let aa=`${}`", "parse_expression", "unexpected_a", "}", 11]
 
             return stop("unexpected_a", token_now);
@@ -6344,8 +6213,7 @@ function jslint_phase3_parse(state) {
         while (true) {
             the_symbol = syntax_dict[token_nxt.id];
             if (
-                the_symbol === undefined ||
-                the_symbol.led_infix === undefined ||
+                !the_symbol?.led_infix ||
                 the_symbol.lbp <= rbp
             ) {
                 break;
@@ -6517,7 +6385,7 @@ function jslint_phase3_parse(state) {
                     }
                     name = token_nxt;
                     advance("(string)");
-                    if (is_dup[token_now.value] !== undefined) {
+                    if (is_dup[token_now.value]) {
 
 // test_cause:
 // ["{\"aa\":0,\"aa\":0}", "parse_json", "duplicate_a", "aa", 9]
@@ -6551,9 +6419,7 @@ function jslint_phase3_parse(state) {
         default:
 
 // test_cause:
-// ["[-.0]", "parse_json", "unexpected_a", ".", 3]
 // ["[...]", "parse_json", "unexpected_a", "...", 2]
-// ["[.0]", "parse_json", "unexpected_a", ".", 2]
 // ["[undefined]", "parse_json", "unexpected_a", "undefined", 2]
 
             return stop("unexpected_a");
@@ -6628,12 +6494,16 @@ function jslint_phase3_parse(state) {
         first.statement = true;
         the_symbol = syntax_dict[first.id];
         if (
-            the_symbol !== undefined &&
-            the_symbol.fud_stmt !== undefined &&
+            the_symbol?.fud_stmt &&
 
 // PR-318 - Bugfix - Fixes issues #316, #317 - dynamic-import().
+// PR-xxx - Bugfix - Allow 'import.meta' to start a statement, like
+// 'import.meta.aa();'.
 
-            !(the_symbol.id === "import" && token_nxt.id === "(") &&
+            !(
+                first.id === "import" &&
+                (token_nxt.id === "(" || token_nxt.id === ".")
+            ) &&
 
 // PR-522 - Allow variable named async to start a statement, like 'async.aa();'.
 
@@ -6722,15 +6592,6 @@ function jslint_phase3_parse(state) {
         return the_symbol;
     }
 
-    function prefix_assign_divide() {
-
-// test_cause:
-// [" /=", "prefix_assign_divide", "expected_a_b", "/=", 2]
-// ["/=", "prefix_assign_divide", "expected_a_b", "/=", 1]
-
-        return stop("expected_a_b", token_now, "/\\=", "/=");
-    }
-
     function prefix_async() {
         const the_async = token_now;
         const the_function = token_nxt.fart || token_nxt;
@@ -6815,7 +6676,7 @@ function jslint_phase3_parse(state) {
             ? "}"
             : "]"
         );
-        const is_assignment = scope_declared === undefined;
+        const is_assignment = !scope_declared;
         const is_lbrace = closer === "}";
         const sub_list = [];
         const the_destructure = token_now;
@@ -7314,7 +7175,7 @@ function jslint_phase3_parse(state) {
                 if (token.id !== "(comment)") {
                     const piece = (
                         (
-                            token_before !== undefined &&
+                            token_before &&
                             (
                                 token_before.line !== token.line ||
                                 token_before.thru < token.from
@@ -7335,7 +7196,7 @@ function jslint_phase3_parse(state) {
 // A default value ends at a comma or a closer of its own depth.
 
                     if (
-                        default_from !== undefined &&
+                        default_from &&
                         (
                             depth < default_depth ||
                             (depth === default_depth && token.id === ",")
@@ -7357,19 +7218,24 @@ function jslint_phase3_parse(state) {
                         default_megastring = false;
                     }
                     signature += piece;
-                    if (token.id === "=" && default_from === undefined) {
+                    if (token.id === "=" && !default_from) {
                         default_depth = depth;
                         default_from = signature.length;
                     }
-                    if (token.id === "`" && default_from !== undefined) {
+                    if (token.id === "`" && default_from) {
 
 // test_cause:
 // ["function aa(bb=`cc`){return bb;}", "prefix_function", "(live)", "", 0]
 
                         default_megastring = true;
                     }
-                    if (["${", "(", "[", "{"].includes(token.id)) {
+                    switch (token.id) {
+                    case "${":
+                    case "(":
+                    case "[":
+                    case "{":
                         depth += 1;
+                        break;
                     }
                     token_before = token;
                 }
@@ -7386,8 +7252,7 @@ function jslint_phase3_parse(state) {
 // PR-384 - Bugfix - Fixes issue #379 - warn against naked-statement in fart.
 
             if (
-                syntax_dict[token_nxt.id] &&
-                syntax_dict[token_nxt.id].fud_stmt &&
+                syntax_dict[token_nxt.id]?.fud_stmt &&
 
 // PR-522 - Allow a keyword that can also start an expression, like
 // '() => async () => 0', 'async () => await aa' and '() => import("aa")'.
@@ -7637,7 +7502,7 @@ function jslint_phase3_parse(state) {
 
                 id = survey(name);
                 full = `${extra} ${id}`;
-                if (seen_getset[full] === true || seen[id] === true) {
+                if (seen_getset[full] || seen[id]) {
 
 // test_cause:
 // ["aa={aa:0,get \"aa\"(){}}", "property_parse", "duplicate_a", "aa", 14]
@@ -7799,7 +7664,7 @@ function jslint_phase3_parse(state) {
 // ["(0)", "prefix_lparen", "(live)", "", 0]
 
         the_value = parse_expression(0, false, true);
-        if (the_value.wrapped === true) {
+        if (the_value.wrapped) {
 
 // test_cause:
 // [" ((0))", "prefix_lparen", "unexpected_a", "(", 2]
@@ -7815,7 +7680,6 @@ function jslint_phase3_parse(state) {
     function prefix_new() {
         const the_new = token_now;
         let right = parse_expression(160);
-        let the_optional;
 
 // PR-514 - Bugfix - In 'new aa`bb`()' the tagged-megastring belongs to the
 // callee, 'new (aa`bb`)()', but '`' shares lbp 160 with the call's '(', so rbp
@@ -7829,22 +7693,19 @@ function jslint_phase3_parse(state) {
                 right = syntax_dict[token_now.id].led_infix(right);
             }
         }
-        the_optional = (
-            token_nxt.optional
-            ? token_nxt
-            : !right.wrapped && optional_chain(right)
-        );
-        if (the_optional) {
 
 // PR-514 - Bugfix - Rbp 160 lets an optional-chain into the callee, since '?.'
 // binds at 170, but leaves the call of 'new aa?.()' in <token_nxt>.
 
 // test_cause:
-// ["new aa?.()", "prefix_new", "unexpected_a", "?.", 9]
-// ["new aa?.aa()", "prefix_new", "unexpected_a", "?.", 7]
+// ["new aa?.()", "check_optional", "unexpected_a", "?.", 9]
+// ["new aa?.aa()", "check_optional", "unexpected_a", "?.", 7]
 
-            warn("unexpected_a", the_optional, "?.");
-        }
+        check_optional(
+            token_nxt.optional
+            ? token_nxt
+            : !right.wrapped && right
+        );
         if (token_nxt.id !== "(") {
 
 // test_cause:
@@ -8073,7 +7934,7 @@ function jslint_phase3_parse(state) {
         advance("while");
         the_do.expression = condition();
         semicolon();
-        if (the_do.block.disrupt === true) {
+        if (the_do.block.disrupt) {
 
 // test_cause:
 // ["function aa(){ do{break}while(0)}", "stmt_do", "weird_loop", "do", 16]
@@ -8093,8 +7954,66 @@ function jslint_phase3_parse(state) {
         let the_thing;
 
         the_export.expression = [];
-        if (token_nxt.id === "default") {
-            if (export_dict.default !== undefined) {
+        switch (token_nxt.id) {
+
+// PR-439 - Add grammar for "export async function ...".
+
+        case "async":
+        case "function":
+
+// test_cause:
+// ["export async function aa(){}", "stmt_export", "freeze_exports", "async", 8]
+// ["export function aa(){}", "stmt_export", "freeze_exports", "function", 8]
+
+            warn("freeze_exports");
+            the_name = token_nxt;
+            the_thing = parse_statement_single();
+            if (the_thing.id !== "function") {
+
+// PR-522 - Bugfix - Stop on 'export async', instead of crash.
+
+// test_cause:
+// ["export async", "stmt_export", "unexpected_a", "async", 8]
+// ["export async.aa", "stmt_export", "unexpected_a", "async", 8]
+// ["export async=>0", "stmt_export", "unexpected_a", "async", 8]
+
+                return stop("unexpected_a", the_name);
+            }
+            the_name = the_thing.name;
+            the_id = the_name.id;
+            the_name.used = true;
+
+// PR-517 - deadcode-confirmed - This duplicate is never shown. An earlier
+// export of <the_id> needs it declared at top level, so declaring it again
+// above warns redefinition_a_b on the same token first, and <warn> drops a
+// second warning on one token.
+//
+// deadcode-revive - Check for the duplicate before <parse_statement_single>
+// declares the name, or let a token carry more than one warning.
+//
+// if (export_dict[the_id] !== undefined) {
+//     warn("duplicate_a", the_name);
+// }
+
+            export_dict[the_id] = the_thing;
+            the_export.expression.push(the_thing);
+            the_thing.statement = false;
+            the_thing.arity = "unary";
+            break;
+        case "const":
+        case "let":
+        case "var":
+
+// test_cause:
+// ["export const", "stmt_export", "unexpected_a", "const", 8]
+// ["export let", "stmt_export", "unexpected_a", "let", 8]
+// ["export var", "stmt_export", "unexpected_a", "var", 8]
+
+            warn("unexpected_a");
+            parse_statement_single();
+            break;
+        case "default":
+            if (export_dict.default) {
 
 // test_cause:
 // ["
@@ -8130,101 +8049,45 @@ function jslint_phase3_parse(state) {
             }
             export_dict.default = the_thing;
             the_export.expression.push(the_thing);
-        } else {
-
-// PR-439 - Add grammar for "export async function ...".
-
-            if (token_nxt.id === "function" || token_nxt.id === "async") {
-
-// test_cause:
-// ["export async function aa(){}", "stmt_export", "freeze_exports", "async", 8]
-// ["export function aa(){}", "stmt_export", "freeze_exports", "function", 8]
-
-                warn("freeze_exports");
-                the_name = token_nxt;
-                the_thing = parse_statement_single();
-                if (the_thing.id !== "function") {
-
-// PR-522 - Bugfix - Stop on 'export async', instead of crash.
-
-// test_cause:
-// ["export async", "stmt_export", "unexpected_a", "async", 8]
-// ["export async.aa", "stmt_export", "unexpected_a", "async", 8]
-// ["export async=>0", "stmt_export", "unexpected_a", "async", 8]
-
-                    return stop("unexpected_a", the_name);
-                }
-                the_name = the_thing.name;
-                the_id = the_name.id;
-                the_name.used = true;
-
-// PR-517 - deadcode-confirmed - This duplicate is never shown. An earlier
-// export of <the_id> needs it declared at top level, so declaring it again
-// above warns redefinition_a_b on the same token first, and <warn> drops a
-// second warning on one token.
-//
-// deadcode-revive - Check for the duplicate before <parse_statement_single>
-// declares the name, or let a token carry more than one warning.
-//
-// if (export_dict[the_id] !== undefined) {
-//     warn("duplicate_a", the_name);
-// }
-
-                export_dict[the_id] = the_thing;
-                the_export.expression.push(the_thing);
-                the_thing.statement = false;
-                the_thing.arity = "unary";
-            } else if (
-                token_nxt.id === "var" ||
-                token_nxt.id === "let" ||
-                token_nxt.id === "const"
-            ) {
-
-// test_cause:
-// ["export const", "stmt_export", "unexpected_a", "const", 8]
-// ["export let", "stmt_export", "unexpected_a", "let", 8]
-// ["export var", "stmt_export", "unexpected_a", "var", 8]
-
-                warn("unexpected_a");
-                parse_statement_single();
-            } else if (token_nxt.id === "{") {
+            break;
+        case "{":
 
 // test_cause:
 // ["export {}", "stmt_export", "(live)", "", 0]
 
-                advance("{");
-                parse_comma_list(function () {
-                    if (!token_nxt.identifier) {
+            advance("{");
+            parse_comma_list(function () {
+                if (!token_nxt.identifier) {
 
 // test_cause:
 // ["export {}", "stmt_export", "expected_identifier_a", "}", 9]
 // ["export {};", "stmt_export", "expected_identifier_a", "}", 9]
 
-                        return stop("expected_identifier_a", token_nxt);
-                    }
-                    the_id = token_nxt.id;
-                    export_list.push(token_nxt);
-                    the_name = token_global.context[the_id];
-                    if (the_name === undefined) {
+                    return stop("expected_identifier_a", token_nxt);
+                }
+                the_id = token_nxt.id;
+                export_list.push(token_nxt);
+                the_name = token_global.context[the_id];
+                if (!the_name) {
 
 // test_cause:
 // ["export {aa}", "stmt_export", "unexpected_a", "aa", 9]
 
-                        warn("unexpected_a");
-                    } else {
-                        the_name.used = true;
-                        if (export_dict[the_id] !== undefined) {
+                    warn("unexpected_a");
+                } else {
+                    the_name.used = true;
+                    if (export_dict[the_id]) {
 
 // test_cause:
 // ["let aa;export{aa,aa}", "stmt_export", "duplicate_a", "aa", 18]
 
-                            warn("duplicate_a");
-                        }
-                        export_dict[the_id] = the_name;
+                        warn("duplicate_a");
                     }
-                    advance();
-                    the_export.expression.push(the_thing);
-                });
+                    export_dict[the_id] = the_name;
+                }
+                advance();
+                the_export.expression.push(the_thing);
+            });
 
 // PR-439 - Check exported properties are ordered.
 
@@ -8233,16 +8096,16 @@ function jslint_phase3_parse(state) {
 // let aa;let bb;export {bb, aa};
 // ", "check_ordered", "expected_a_b_before_c_d", "aa", 27]
 
-                check_ordered("export", export_list);
-                advance("}");
-                semicolon();
-            } else {
+            check_ordered("export", export_list);
+            advance("}");
+            semicolon();
+            break;
+        default:
 
 // test_cause:
 // ["export", "stmt_export", "unexpected_a", "(end)", 6]
 
-                return stop("unexpected_a");
-            }
+            return stop("unexpected_a");
         }
         state.mode_module = true;
         return the_export;
@@ -8497,7 +8360,7 @@ function jslint_phase3_parse(state) {
         }
         advance(")");
         the_for.block = block();
-        if (the_for.block.disrupt === true) {
+        if (the_for.block.disrupt) {
 
 // test_cause:
 // ["
@@ -8530,8 +8393,8 @@ function jslint_phase3_parse(state) {
 // ["if(0){0}else if(0){0}", "stmt_if", "(live)", "", 0]
 // ["if(0){0}else{0}", "stmt_if", "(live)", "", 0]
 
-            if (the_if.block.disrupt === true) {
-                if (the_if.else.disrupt === true) {
+            if (the_if.block.disrupt) {
+                if (the_if.else.disrupt) {
 
 // test_cause:
 // ["if(0){break}else{break}", "stmt_if", "(live)", "", 0]
@@ -8769,7 +8632,6 @@ function jslint_phase3_parse(state) {
 // test_cause:
 // [";{aa}=0", "stmt_lbrace", "naked_block", "{", 2]
 // [";{}", "stmt_lbrace", "naked_block", "{", 2]
-// ["class aa{}", "stmt_lbrace", "naked_block", "{", 9]
 
         warn("naked_block", token_now);
         return block("naked");
@@ -8903,7 +8765,7 @@ function jslint_phase3_parse(state) {
             the_cases.push(the_case);
             last = parsed_block[parsed_block.length - 1];
             if (last.disrupt) {
-                if (last.id === "break" && last.label_break === undefined) {
+                if (last.id === "break" && !last.label_break) {
                     the_disrupt = false;
                 }
             } else {
@@ -8961,7 +8823,7 @@ function jslint_phase3_parse(state) {
                 ];
                 if (
                     the_last.id === "break" &&
-                    the_last.label_break === undefined
+                    !the_last.label_break
                 ) {
 
 // test_cause:
@@ -9091,7 +8953,7 @@ function jslint_phase3_parse(state) {
                 return stop("expected_a_b", token_nxt, "{", artifact());
             }
             the_catch.block = block(ignored);
-            if (the_catch.block.disrupt !== true) {
+            if (!the_catch.block.disrupt) {
                 the_disrupt = false;
             }
 
@@ -9127,6 +8989,19 @@ function jslint_phase3_parse(state) {
         the_try.disrupt = the_disrupt;
         scope_function.try -= 1;
         return the_try;
+    }
+
+    function stmt_unexpected() {
+
+// PR-xxx - Stop at 'class', like 'with', instead of warning about each part.
+
+// test_cause:
+// [" with", "stmt_unexpected", "unexpected_a", "with", 2]
+// ["aa=class{}", "stmt_unexpected", "unexpected_a", "class", 4]
+// ["class aa{#aa}", "stmt_unexpected", "unexpected_a", "class", 1]
+// ["with", "stmt_unexpected", "unexpected_a", "with", 1]
+
+        return stop("unexpected_a", token_now);
     }
 
     function stmt_var() {
@@ -9165,6 +9040,11 @@ function jslint_phase3_parse(state) {
                     ? the_operator.id
                     : "="
                 );
+
+// PR-xxx - Bugfix - Mark 'of' as an operator, to check space in 'of(aa)'. Beta
+// then also warns a line that starts with this 'of' or '='.
+
+                the_operator.arity = "binary";
             }
         }
         the_variable.name_list = [];    // 5. name_list for "let [aa] = ..."
@@ -9172,7 +9052,7 @@ function jslint_phase3_parse(state) {
 // A program may use var or let, but not both.
 
         if (!readonly) {
-            if (mode_var === undefined) {
+            if (!mode_var) {
                 mode_var = the_variable.id;
             } else if (the_variable.id !== mode_var) {
 
@@ -9288,7 +9168,7 @@ function jslint_phase3_parse(state) {
         scope_function.loop += 1;
         the_while.expression = condition();
         the_while.block = block();
-        if (the_while.block.disrupt === true) {
+        if (the_while.block.disrupt) {
 
 // test_cause:
 // ["function aa(){ while(0){break}}", "stmt_while", "weird_loop", "while", 16]
@@ -9298,15 +9178,6 @@ function jslint_phase3_parse(state) {
         }
         scope_function.loop -= 1;
         return the_while;
-    }
-
-    function stmt_with() {
-
-// test_cause:
-// [" with", "stmt_with", "unexpected_a", "with", 2]
-// ["with", "stmt_with", "unexpected_a", "with", 1]
-
-        return stop("unexpected_a", token_now);
     }
 
     function survey(name) {
@@ -9369,12 +9240,13 @@ function jslint_phase3_parse(state) {
 // the rules for good property names.
 
         if (state.mode_property) {
-            if (tenure[id] !== true) {
+            if (!tenure[id]) {
 
 // test_cause:
 // ["/*property aa*/\naa.bb", "survey", "unregistered_property_a", "bb", 4]
+// ["/*property aa*/\naa[`bb`]", "survey", "unregistered_property_a", "bb", 4]
 
-                warn("unregistered_property_a", name);
+                warn("unregistered_property_a", name, id);
             }
         } else if (
             !option_dict.nomen &&
@@ -9402,7 +9274,7 @@ function jslint_phase3_parse(state) {
 // Create a symbol if it does not already exist in the language's syntax.
 
         let the_symbol = syntax_dict[id];
-        if (the_symbol === undefined) {
+        if (!the_symbol) {
             the_symbol = empty();
             the_symbol.id = id;
             the_symbol.lbp = bp || 0;
@@ -9492,12 +9364,12 @@ function jslint_phase3_parse(state) {
     prefix("(", prefix_lparen);
     prefix("+");
     prefix("-");
-    prefix("/=", prefix_assign_divide);
     prefix("=>", prefix_fart);
     prefix("[", prefix_lbracket);
     prefix("`", prefix_tick);
     prefix("async", prefix_async);
     prefix("await", prefix_await);
+    prefix("class", stmt_unexpected);
     prefix("function", prefix_function);
     prefix("new", prefix_new);
     prefix("typeof");
@@ -9525,7 +9397,7 @@ function jslint_phase3_parse(state) {
     stmt("try", stmt_try);
     stmt("var", stmt_var);
     stmt("while", stmt_while);
-    stmt("with", stmt_with);
+    stmt("with", stmt_unexpected);
     stmt("{", stmt_lbrace);
     symbol(")");
     symbol("*/");
@@ -9535,7 +9407,6 @@ function jslint_phase3_parse(state) {
     symbol("]");
     symbol("case");
     symbol("catch");
-    symbol("class");
     symbol("default");
     symbol("else");
     symbol("enum");
@@ -9641,18 +9512,18 @@ function jslint_phase4_walk(state) {
         token_global,
         warn
     } = state;
+
+// The relational operators.
+
+    const relationop = [
+        "!=", "!==", "<", "<=", "==", "===", ">", ">="
+    ];
     let postaction;
     let postamble;
     let posts = empty();
     let preaction;
     let preamble;
     let pres = empty();
-
-// The relational operators.
-
-    let relationop = object_assign_from_list(empty(), [
-        "!=", "!==", "<", "<=", "==", "===", ">", ">="
-    ], true);
     let scope_block;            // The current block-scope.
     let scope_function;         // The current function-scope.
 
@@ -9776,7 +9647,7 @@ function jslint_phase4_walk(state) {
             }
             return the_variable;
         });
-        if (!the_variable && global_dict[id] === undefined) {
+        if (!the_variable && !global_dict[id]) {
             if (the_label) {
 
 // test_cause:
@@ -9798,7 +9669,6 @@ function jslint_phase4_walk(state) {
 // [";[async]=0", "name_lookup", "undeclared_a", "async", 3]
 // ["aa", "name_lookup", "undeclared_a", "aa", 1]
 // ["async.aa()", "name_lookup", "undeclared_a", "async", 1]
-// ["class aa{}", "name_lookup", "undeclared_a", "aa", 7]
 // ["for([,aa]of 0){}", "name_lookup", "undeclared_a", "aa", 7]
 // ["for([aa]()of 0){}", "name_lookup", "undeclared_a", "aa", 6]
 // ["for([aa]?.bb of 0){}", "name_lookup", "undeclared_a", "aa", 6]
@@ -9980,13 +9850,13 @@ function jslint_phase4_walk(state) {
 
     function post_b_binary(thing) {
         let right;
-        if (relationop[thing.id]) {
+        if (relationop.includes(thing.id)) {
             if (
                 thing.expression.some(is_weird) ||
                 is_equal(thing.expression[0], thing.expression[1]) ||
                 (
-                    thing.expression[0].constant === true &&
-                    thing.expression[1].constant === true
+                    thing.expression[0].constant &&
+                    thing.expression[1].constant
                 )
             ) {
 
@@ -10100,8 +9970,8 @@ function jslint_phase4_walk(state) {
             }
 
             if (
-                thing.expression[0].constant === true &&
-                right.constant === true
+                thing.expression[0].constant &&
+                right.constant
             ) {
                 thing.constant = true;
             }
@@ -10133,32 +10003,36 @@ function jslint_phase4_walk(state) {
         if (
             is_weird(left) ||
             is_equal(left, right) ||
-            left.constant === true ||
-            (thing.id === "&&" && right.constant === true) ||
+            left.constant ||
+            (thing.id === "&&" && right.constant) ||
 
 // PR-522 - Bugfix - Warn 'aa === bb ?? cc', since a boolean is never nullish.
 
-            (thing.id === "??" && relationop[left.id] === true)
+            (thing.id === "??" && relationop.includes(left.id))
         ) {
 
 // test_cause:
 // ["aa=(()=>0)&&(()=>0)", "post_b_logical", "weird_condition_a", "&&", 11]
+// ["aa=(()=>0)||bb", "post_b_logical", "weird_condition_a", "||", 11]
 // ["
 // aa=(``?``:``)&&(``?``:``)
 // ", "post_b_logical", "weird_condition_a", "&&", 14]
 // ["aa=/./&&/./", "post_b_logical", "weird_condition_a", "&&", 7]
 // ["aa=0&&0", "post_b_logical", "weird_condition_a", "&&", 5]
 // ["aa=0||0", "post_b_logical", "weird_condition_a", "||", 5]
+// ["aa=0||bb", "post_b_logical", "weird_condition_a", "||", 5]
 // ["aa=[]&&[]", "post_b_logical", "weird_condition_a", "&&", 6]
 // ["aa=`${0}`&&`${0}`", "post_b_logical", "weird_condition_a", "&&", 10]
 // ["
 // aa=aa.function&&aa.function
 // ", "post_b_logical", "weird_condition_a", "&&", 15]
 // ["aa=aa<bb??0", "post_b_logical", "weird_condition_a", "??", 9]
+// ["aa=bb&&0", "post_b_logical", "weird_condition_a", "&&", 6]
 // ["aa=bb``&&bb``", "post_b_logical", "weird_condition_a", "&&", 8]
 // ["
 // aa=function aa(){}&&function aa(){}
 // ", "post_b_logical", "weird_condition_a", "&&", 19]
+// ["aa=function(){}||bb", "post_b_logical", "weird_condition_a", "||", 16]
 // ["aa={}&&{}", "post_b_logical", "weird_condition_a", "&&", 6]
 // ["aa={}??0", "post_b_logical", "weird_condition_a", "??", 6]
 
@@ -10170,6 +10044,7 @@ function jslint_phase4_walk(state) {
         let arg;
         let array;
         let cack;
+        let is_primitive;
         let left = thing.expression[0];
         let new_date;
         let paren;
@@ -10187,7 +10062,10 @@ function jslint_phase4_walk(state) {
                 warn("wrap_immediate", thing);
             }
         } else if (left.identifier) {
-            if (the_new !== undefined) {
+            is_primitive = [
+                "BigInt", "Boolean", "Number", "String", "Symbol"
+            ].includes(left.id);
+            if (the_new) {
 
 // PR-517 - deadcode-confirmed - A branch for 'new Function' never showed its
 // warning. Without option eval, <constant_eval> has already warned on the
@@ -10200,14 +10078,7 @@ function jslint_phase4_walk(state) {
 //         warn("unexpected_a", left, "new Function");
 //     }
 
-                if (
-                    left.id[0] > "Z" ||
-                    left.id === "BigInt" ||
-                    left.id === "Boolean" ||
-                    left.id === "Number" ||
-                    left.id === "String" ||
-                    left.id === "Symbol"
-                ) {
+                if (left.id[0] > "Z" || is_primitive) {
 
 // test_cause:
 // ["new BigInt()", "post_b_lparen", "unexpected_a", "new", 1]
@@ -10244,11 +10115,7 @@ function jslint_phase4_walk(state) {
                 if (
                     left.id[0] >= "A" &&
                     left.id[0] <= "Z" &&
-                    left.id !== "BigInt" &&
-                    left.id !== "Boolean" &&
-                    left.id !== "Number" &&
-                    left.id !== "String" &&
-                    left.id !== "Symbol"
+                    !is_primitive
                 ) {
 
 // test_cause:
@@ -10258,7 +10125,7 @@ function jslint_phase4_walk(state) {
                 }
             }
         } else if (left.id === ".") {
-            cack = the_new !== undefined;
+            cack = Boolean(the_new);
             if (left.expression.id === "Date" && left.name.id === "UTC") {
 
 // test_cause:
@@ -10267,7 +10134,7 @@ function jslint_phase4_walk(state) {
                 cack = !cack;
             }
             if (jslint_rgx_cap.test(left.name.id) !== cack) {
-                if (the_new !== undefined) {
+                if (the_new) {
 
 // test_cause:
 // ["new Date.UTC()", "post_b_lparen", "unexpected_a", "new", 1]
@@ -10373,7 +10240,7 @@ function jslint_phase4_walk(state) {
     }
 
     function post_s_try(thing) {
-        if (thing.catch !== undefined) {
+        if (thing.catch) {
 
 // PR-504 - Add hidden scope_block for:
 // - catch-variable
@@ -10428,7 +10295,7 @@ function jslint_phase4_walk(state) {
         const [test, yes, no] = thing.expression;
         if (
             is_weird(test) ||
-            test.constant === true ||
+            test.constant ||
             is_equal(yes, no)
         ) {
 
@@ -10466,6 +10333,7 @@ function jslint_phase4_walk(state) {
 // test_cause:
 // ["(aa&&!aa?0:1)", "post_t_ternary", "wrap_subexpression_a_b", "?", 4]
 // ["(aa??bb?0:1)", "post_t_ternary", "wrap_subexpression_a_b", "?", 4]
+// ["(aa||bb?0:1)", "post_t_ternary", "wrap_subexpression_a_b", "?", 4]
 
             warn("wrap_subexpression_a_b", test, test.id, "?");
         }
@@ -10498,19 +10366,17 @@ function jslint_phase4_walk(state) {
     }
 
     function post_u_unary(thing) {
-        if (thing.id === "`") {
-            thing.constant = thing.expression.every(function (thing) {
-                return thing.constant;
-            });
-        } else if (thing.id === "!") {
-            if (thing.expression.constant === true) {
+        switch (thing.id) {
+        case "!":
+            if (thing.expression.constant) {
 
 // test_cause:
 // ["let aa=!0;", "post_u_unary", "unexpected_a", "!", 8]
 
                 warn("unexpected_a", thing);
             }
-        } else if (thing.id === "!!") {
+            break;
+        case "!!":
             if (!option_dict.convert) {
 
 // test_cause:
@@ -10519,7 +10385,15 @@ function jslint_phase4_walk(state) {
 
                 warn("expected_a_b", thing, "Boolean(...)", "!!");
             }
-        } else if (thing.id !== "new") {
+            break;
+        case "`":
+            thing.constant = thing.expression.every(function (thing) {
+                return thing.constant;
+            });
+            break;
+        case "new":
+            break;
+        default:
             thing.constant = thing.expression?.constant;
         }
     }
@@ -10569,12 +10443,12 @@ function jslint_phase4_walk(state) {
 // PR-514 - Bugfix - Skip the 'of' or 'in' node of a for-loop-head, so
 // 'for (aa of bb < cc)' does not warn on its own 'of', like the const form.
 
-            thing.for_init !== true &&
+            !thing.for_init &&
             Array.isArray(thing.expression) &&
             thing.expression.length === 2 &&
             (
-                relationop[thing.expression[0].id] === true ||
-                relationop[thing.expression[1].id] === true
+                relationop.includes(thing.expression[0].id) ||
+                relationop.includes(thing.expression[1].id)
             )
         ) {
 
@@ -10587,7 +10461,7 @@ function jslint_phase4_walk(state) {
 
     function pre_b_binary(thing) {
         pre_a_bitwise(thing);
-        if (relationop[thing.id] === true) {
+        if (relationop.includes(thing.id)) {
             let [left, right] = thing.expression;
 
 // PR-522 - Bugfix - Check '"aa" === typeof bb' like 'typeof bb === "aa"'.
@@ -10609,24 +10483,34 @@ function jslint_phase4_walk(state) {
 // ["typeof 0===0;", "pre_b_binary", "expected_string_a", "0", 12]
 
                     warn("expected_string_a", right);
-                } else if (["null", "undefined"].includes(right.value)) {
-
-// test_cause:
-// ["
-// typeof aa==="undefined"
-// ", "pre_b_binary", "unexpected_typeof_a", "undefined", 13]
-
-                    warn("unexpected_typeof_a", right, right.value);
-                } else if (![
-                    "bigint", "boolean", "function", "number", "object",
-                    "string", "symbol"
-                ].includes(right.value)) {
+                } else {
+                    switch (right.value) {
+                    case "bigint":
+                    case "boolean":
+                    case "function":
+                    case "number":
+                    case "object":
+                    case "string":
+                    case "symbol":
+                        break;
+                    default:
 
 // test_cause:
 // ["\"aa\"===typeof 0", "pre_b_binary", "expected_type_string_a", "aa", 1]
 // ["typeof 0===\"aa\"", "pre_b_binary", "expected_type_string_a", "aa", 12]
+// ["
+// typeof aa==="undefined"
+// ", "pre_b_binary", "unexpected_typeof_a", "undefined", 13]
 
-                    warn("expected_type_string_a", right, right.value);
+                        warn((
+                            (
+                                right.value === "null" ||
+                                right.value === "undefined"
+                            )
+                            ? "unexpected_typeof_a"
+                            : "expected_type_string_a"
+                        ), right, right.value);
+                    }
                 }
             }
         }
@@ -10788,7 +10672,7 @@ function jslint_phase4_walk(state) {
 
     function pre_v_var(thing) {
         const the_variable = name_lookup(thing);
-        if (the_variable !== undefined) {
+        if (the_variable) {
             thing.variable = the_variable;
             the_variable.used = true;
         }
@@ -10819,9 +10703,17 @@ function jslint_phase4_walk(state) {
 
                     walk_statement(thing.block);
                 }
-                if (
-                    thing.arity === "preassign" || thing.arity === "postassign"
-                ) {
+                switch (thing.arity) {
+                case "assignment":
+                case "statement":
+
+// test_cause:
+// ["aa[aa=0]", "walk_expression", "unexpected_statement_a", "=", 6]
+
+                    warn("unexpected_statement_a", thing);
+                    break;
+                case "postassign":
+                case "preassign":
 
 // test_cause:
 // ["if(++aa){}", "walk_expression", "unexpected_a", "++", 4]
@@ -10830,15 +10722,7 @@ function jslint_phase4_walk(state) {
 // ["if(aa--){}", "walk_expression", "unexpected_a", "--", 6]
 
                     warn("unexpected_a", thing);
-                } else if (
-                    thing.arity === "statement" ||
-                    thing.arity === "assignment"
-                ) {
-
-// test_cause:
-// ["aa[aa=0]", "walk_expression", "unexpected_statement_a", "=", 6]
-
-                    warn("unexpected_statement_a", thing);
+                    break;
                 }
 
 // test_cause:
@@ -10885,8 +10769,7 @@ function jslint_phase4_walk(state) {
             }
         } else if (
             thing.arity !== "statement" &&
-            thing.arity !== "assignment" &&
-            thing.id !== "import"
+            thing.arity !== "assignment"
         ) {
 
 // test_cause:
@@ -11001,24 +10884,6 @@ function jslint_phase5_whitage(state) {
     let opening = true;
     let right;
 
-// This is the set of infix operators that require a space on each side.
-
-    let spaceop = object_assign_from_list(empty(), [
-        "!=", "!==",
-        "%", "%=",
-        "&", "&&", "&&=", "&=",
-        "*", "**", "**=", "*=",
-        "+=",
-        "-=",
-        "/", "/=",
-        "<", "<<", "<<=", "<=",
-        "=", "==", "===", "=>",
-        ">", ">=", ">>", ">>=", ">>>", ">>>=",
-        "??", "??=",
-        "^", "^=",
-        "|", "|=", "||", "||="
-    ], true);
-
     function at_margin(fit) {
 
 // PR-522 - Bugfix - Keep the column at 0 or above. Else autofix crashed on a
@@ -11081,6 +10946,17 @@ function jslint_phase5_whitage(state) {
 
 // test_cause:
 // ["
+// String(
+//     0, 0
+// );
+// ", "expected_at", "expected_a_at_b_c", "4", 8]
+// ["
+// String(
+//     0,
+//   0
+// );
+// ", "expected_at", "expected_a_at_b_c", "4", 3]
+// ["
 // let aa;
 //   aa();
 // ", "expected_at", "expected_a_at_b_c", "aa", 3]
@@ -11093,6 +10969,19 @@ function jslint_phase5_whitage(state) {
             artifact(right),
             at,
             right.from
+        );
+    }
+
+    function is_spaceop({arity, id}) {
+
+// This function will return true for an operator with a space on each side. The
+// '*' of 'import *' and the '=' of a default value have another arity.
+
+        return (
+            arity === "assignment" ||
+            (arity === "binary" && id !== "`") ||
+            id === "*" ||
+            id === "="
         );
     }
 
@@ -11119,21 +11008,7 @@ function jslint_phase5_whitage(state) {
     }
 
     function one_space() {
-        if (left.line === right.line || !open) {
-            if (left.thru + 1 !== right.from && nr_comments_skipped === 0) {
-
-// test_cause:
-// ["String(0,0);", "one_space", "expected_space_a_b", "0", 10]
-
-                warn(
-                    "expected_space_a_b",
-                    right,
-                    artifact(left),
-                    artifact(right)
-                );
-            }
-            return;
-        }
+        if (left.line !== right.line && open) {
 
 // test_cause:
 // ["
@@ -11142,11 +11017,33 @@ function jslint_phase5_whitage(state) {
 // 0};
 // ", "one_space", "(live)", "", 0]
 
-        expected_at(margin);
+            expected_at(margin);
+            return;
+        }
+
+// PR-xxx - Bugfix - Warn if closed form breaks a line, even if a comment sits
+// between, or <right> starts 1 column past <left>.
+
+        one_space_only();
     }
 
     function one_space_only() {
-        if (left.line !== right.line || left.thru + 1 !== right.from) {
+        if (
+            left.line !== right.line ||
+            (left.thru + 1 !== right.from && nr_comments_skipped === 0)
+        ) {
+
+// test_cause:
+// ["
+// String(0,//
+// 0);
+// ", "one_space_only", "expected_space_a_b", "0", 1]
+// ["String(0,0);", "one_space_only", "expected_space_a_b", "0", 10]
+// ["
+// String(0,
+//           0);
+// ", "one_space_only", "expected_space_a_b", "0", 11]
+
             warn("expected_space_a_b", right, artifact(left), artifact(right));
         }
     }
@@ -11217,7 +11114,7 @@ function jslint_phase5_whitage(state) {
 // Left is not an opener, and right is not a closer.
 // The nature of left and right will determine the space between them.
 
-        if (right.statement === true) {
+        if (right.statement) {
             if (left.id === "else") {
 
 // test_cause:
@@ -11237,9 +11134,6 @@ function jslint_phase5_whitage(state) {
             return;
         }
 
-// If left is ',' or ';' or right is a statement, then if open,
-// right must go at the margin, or if closed, a space between.
-
         if (right.switch) {
             at_margin(-mode_indent);
             return;
@@ -11255,25 +11149,50 @@ function jslint_phase5_whitage(state) {
             expected_at(0);
             return;
         }
-        if (left.id === ",") {
-            if (
-                !open ||
-                (closer === "]" && left.line === right.line)
-            ) {
+
+// If left is ',' or ';', then if open, right must go at the margin, or if
+// closed, a space between.
+
+// PR-xxx - Bugfix - Check space after ';' in 1-line for-header.
+
+        if (left.id === "," || left.id === ";") {
+            if (!open || closer === "]") {
 
 // test_cause:
 // ["String(0,0);", "whitage_default", "(live)", "", 0]
+// ["
+// function aa() {
+//     for (let bb = 0;bb < 0; bb += 1) {
+//         aa(bb);
+//     }
+// }
+// ", "one_space_only", "expected_space_a_b", "bb", 21]
 
                 one_space();
                 return;
             }
+
+// PR-xxx - Bugfix - Check the margin of an item after ',' in open form, lost in
+// commit ea37abb5.
 
 // test_cause:
 // ["
 // String(
 // 0,0);
 // ", "whitage_default", "(live)", "", 0]
+// ["
+// function aa() {
+//     for (
+//         let bb = 0;
+// bb < 0;
+//         bb += 1
+//     ) {
+//         aa(bb);
+//     }
+// }
+// ", "whitage_default", "(live)", "", 0]
 
+            at_margin(0);
             return;
         }
 
@@ -11292,10 +11211,24 @@ function jslint_phase5_whitage(state) {
                 return;
             }
 
-// test_cause:
-// ["String(String?0:1);", "whitage_default", "use_open", "?", 14]
+// PR-xxx - Allow a ternary on 1 line in parens, e.g. '(aa ? bb : cc)'.
 
-            warn("use_open", right);
+            if (left.line !== right.line) {
+
+// test_cause:
+// ["
+// String(String//
+// ?0:1);
+// ", "whitage_default", "use_open", "?", 1]
+
+                warn("use_open", right);
+                return;
+            }
+
+// test_cause:
+// ["String(String?0:1);", "one_space_only", "expected_space_a_b", "?", 14]
+
+            one_space_only();
             return;
         }
         if (
@@ -11329,43 +11262,15 @@ function jslint_phase5_whitage(state) {
             at_margin(mode_indent);
             return;
         }
-        if (left.id === ";") {
-            if (open) {
-
-// test_cause:
-// ["
-// function aa() {
-//     for (
-//         let bb = 0;
-// bb < 0;
-//         bb += 1
-//     ) {
-//         aa(bb);
-//     }
-// }
-// ", "whitage_default", "(live)", "", 0]
-
-                at_margin(0);
-            }
-            return;
-        }
-        if (left.getset === true) {
-
-// PR-514 - Bugfix - On one line, <one_space> still lets a comment sit between
-// the 'get' or 'set' and its name.
-
-            if (left.line === right.line) {
-
-// test_cause:
-// ["
-// /*jslint getset*/
-// String({get aa() {
-//     return;
-// }});
-// ", "whitage_default", "(live)", "", 0]
-
-                one_space();
-            } else {
+        if (
+            left.arity === "ternary" ||
+            left.getset ||
+            [
+                "await", "case", "catch", "else", "finally", "while"
+            ].includes(left.id) ||
+            ["catch", "else", "finally", "while"].includes(right.id) ||
+            (left.id === ")" && right.id === "{")
+        ) {
 
 // test_cause:
 // ["
@@ -11377,22 +11282,18 @@ function jslint_phase5_whitage(state) {
 //     }
 // });
 // ", "one_space_only", "expected_space_a_b", "aa", 5]
-
-                one_space_only();
-            }
-            return;
-        }
-        if (
-            left.arity === "ternary" ||
-            [
-                "await", "case", "catch", "else", "finally", "while"
-            ].includes(left.id) ||
-            ["catch", "else", "finally"].includes(right.id) ||
-            (right.id === "while" && !right.statement) ||
-            (left.id === ")" && right.id === "{")
-        ) {
-
-// test_cause:
+// ["
+// function aa() {
+//     do {
+//         aa();
+//     }while (aa);
+// }
+// aa();
+// ", "one_space_only", "expected_space_a_b", "while", 6]
+// ["
+// if(String())//
+// {String();}
+// ", "one_space_only", "expected_space_a_b", "{", 1]
 // ["if(String()){String();}", "whitage_default", "(live)", "", 0]
 
             one_space_only();
@@ -11402,36 +11303,69 @@ function jslint_phase5_whitage(state) {
 
 // There is a space between left and right.
 
-            spaceop[left.id] === true ||
-            spaceop[right.id] === true ||
-            (
-                left.arity === "binary" &&
-                (left.id === "+" || left.id === "-")
-            ) ||
-            (
-                right.arity === "binary" &&
-                (right.id === "+" || right.id === "-")
-            ) ||
+            is_spaceop(left) ||
+            is_spaceop(right) ||
             left.id === "function" ||
             left.id === ":" ||
             left.id === "async" ||
             (
-                (
-                    left.identifier ||
-                    left.id === "(string)" ||
-                    left.id === "(number)"
-                ) &&
+                left.identifier &&
                 (
                     right.identifier ||
                     right.id === "(string)" ||
-                    right.id === "(number)"
+                    right.id === "(number)" ||
+                    right.id === "[" ||
+                    right.id === "{"
+                )
+            ) ||
+            (
+                right.identifier &&
+                (
+                    left.id === "(string)" ||
+                    left.id === "]" ||
+                    left.id === "}"
                 )
             ) ||
             (left.arity === "statement" && right.id !== ";")
         ) {
 
+// PR-xxx - Bugfix - Warn if not 1 space before 'from' and 'of', and after 'of'
+// and 'with', e.g. '{aa}from', '[aa]of', 'of[aa]', 'with{'.
+
 // test_cause:
-// ["let aa=0;", "whitage_default", "(live)", "", 0]
+// ["String((aa)=>aa);", "one_space_only", "expected_space_a_b", "=>", 12]
+// ["String(0+0);", "one_space_only", "expected_space_a_b", "+", 9]
+// ["
+// function aa(){
+//     for(const [bb]of aa){
+//         bb();
+//     }
+// }
+// aa();
+// ", "one_space_only", "expected_space_a_b", "of", 19]
+// ["
+// function aa(bb){
+//     for(const cc of(bb)){
+//         aa(cc);
+//     }
+// }
+// aa();
+// ", "one_space_only", "expected_space_a_b", "(", 20]
+// ["
+// import aa from "aa" with{};
+// aa();
+// ", "one_space_only", "expected_space_a_b", "{", 25]
+// ["
+// import aa from "aa"with {};
+// aa();
+// ", "one_space_only", "expected_space_a_b", "with", 20]
+// ["
+// import {aa}from "aa";
+// aa();
+// ", "one_space_only", "expected_space_a_b", "from", 12]
+// ["import*as aa from \"aa\";", "one_space_only", "expected_space_a_b", "*", 7]
+// ["let aa=0;", "one_space_only", "expected_space_a_b", "=", 7]
+// ["let aa=0;aa+=aa;", "one_space_only", "expected_space_a_b", "+=", 12]
 
             one_space();
             return;
@@ -12368,7 +12302,7 @@ pyNj+JctcQLXenBOCms46aMkenIx45WpXqxxVJQLz/vgpmAVa0fmDv6Pue9xVTBPfVxCUGfj\
         html += detail("variable", role_list("variable"));
         html += detail("exception", role_list("exception"));
         html += detail("closure", id_list(function (entry) {
-            return is_own(entry) && entry.closure === true;
+            return is_own(entry) && entry.closure;
         }));
         html += detail("outer", id_list(function (entry) {
             return !is_own(entry) && entry.scope_declared.id !== "(global)";
@@ -12409,7 +12343,7 @@ async function jstestDescribe(description, testFunction) {
 
 // Init jstestTimeStart.
 
-    if (jstestTimeStart === undefined) {
+    if (!jstestTimeStart) {
         jstestTimeStart = Date.now();
         process.on("exit", jstestOnExit);
     }
@@ -12656,13 +12590,13 @@ async function moduleFsInit() {
 
 // State 3 - Modules already imported.
 
-    if (moduleFs !== undefined) {
+    if (moduleFs) {
         return;
     }
 
 // State 2 - Wait while modules are importing.
 
-    if (moduleFsInitResolveList !== undefined) {
+    if (moduleFsInitResolveList) {
         return new Promise(function (resolve) {
             moduleFsInitResolveList.push(resolve);
         });
@@ -12718,16 +12652,6 @@ function objectDeepCopyWithKeysSorted(obj) {
     return sorted;
 }
 
-function object_assign_from_list(dict, list, value) {
-
-// Assign each property-name from <list> to <dict>.
-
-    list.forEach(function (key) {
-        dict[key] = value;
-    });
-    return dict;
-}
-
 function v8CoverageListMerge(processCovs) {
 
 // This function is derived from MIT Licensed v8-coverage at
@@ -12763,7 +12687,7 @@ function v8CoverageListMerge(processCovs) {
 // This function will append <value> to list <dict>[<key>].
 
         let list = dict.get(key);
-        if (list === undefined) {
+        if (!list) {
             list = [];
             dict.set(key, list);
         }
@@ -12799,220 +12723,99 @@ function v8CoverageListMerge(processCovs) {
 
 // This function will return <resultChildren> with <parentTrees> merged.
 
-        let openRange;
-        let parentToChildDict = new Map();      // Map parent to child.
-        let queueList;
-        let queueListIi = 0;
-        let queueOffset;
-        let queueTrees;
-        let resultChildren = [];
-        let startToTreeDict = new Map();        // Map tree.start to tree.
-        function nextXxx() {
-
-// Increment nextOffset, nextTrees.
-
-            let [
-                nextOffset, nextTrees
-            ] = queueList[queueListIi] || [];
-            let openRangeEnd;
-            if (queueTrees === undefined) {
-                queueListIi += 1;
-
-// Increment nextOffset, nextTrees.
-
-            } else if (nextOffset === undefined || nextOffset > queueOffset) {
-                nextOffset = queueOffset;
-                nextTrees = queueTrees;
-                queueTrees = undefined;
-
-// Concat queueTrees to nextTrees.
-
-            } else {
-                if (nextOffset === queueOffset) {
-                    queueTrees.forEach(function (tree) {
-                        nextTrees.push(tree);
-                    });
-                    queueTrees = undefined;
-                }
-                queueListIi += 1;
-            }
-
-// Reached end of queueList.
-
-            if (nextOffset === undefined) {
-                if (openRange !== undefined) {
-
-// Append nested-children from parentToChildDict (within openRange) to
-// resultChildren.
-
-                    resultAppendNextChild();
-                }
-                return true;
-            }
-            if (openRange !== undefined && openRange.end <= nextOffset) {
-
-// Append nested-children from parentToChildDict (within openRange) to
-// resultChildren.
-
-                resultAppendNextChild();
-                openRange = undefined;
-            }
-            if (openRange === undefined) {
-                openRangeEnd = nextOffset + 1;
-                nextTrees.forEach(function ({
-                    parentIi,
-                    tree
-                }) {
-                    openRangeEnd = Math.max(openRangeEnd, tree.end);
-
-// Append children from nextTrees to parentToChildDict.
-
-                    dictKeyValueAppend(parentToChildDict, parentIi, tree);
-                });
-                queueOffset = openRangeEnd;
-                openRange = {
-                    end: openRangeEnd,
-                    start: nextOffset
-                };
-            } else {
-                nextTrees.forEach(function ({
-                    parentIi,
-                    tree
-                }) {
-                    let right;
-                    if (tree.end > openRange.end) {
-                        right = treeSplit(tree, openRange.end);
-                        if (queueTrees === undefined) {
-                            queueTrees = [];
-                        }
-
-// new RangeTreeWithParent().
-
-                        queueTrees.push({
-                            parentIi,
-                            tree: right
-                        });
-                    }
-
-// Append children from nextTrees to parentToChildDict.
-
-                    dictKeyValueAppend(parentToChildDict, parentIi, tree);
-                });
-            }
-        }
-        function resultAppendNextChild() {
-
-// This function will append next child to <resultChildren>.
-
-            let treesMatching = [];
-            parentToChildDict.forEach(function (nested) {
-                if (
-                    nested.length === 1 &&
-                    nested[0].start === openRange.start &&
-                    nested[0].end === openRange.end
-                ) {
-                    treesMatching.push(nested[0]);
-                } else {
-
-// new rangeTreeCreate().
-
-                    treesMatching.push({
-                        children: nested,
-                        delta: 0,
-                        end: openRange.end,
-                        start: openRange.start
-                    });
-                }
-            });
-            parentToChildDict.clear();
-
-// Recurse mergeTreeList.
-
-            resultChildren.push(mergeTreeList(treesMatching));
-        }
+        const queueList = [];   // Stack of children, lowest tree.start last.
+        const resultChildren = [];
         function treeSplit(tree, offset) {
 
 // This function will split <tree> along <offset> and return the right-side.
 // @precondition `tree.start < offset && offset < tree.end`
 // @return RangeTree Right part
 
-            let child;
-            let ii = 0;
-            let leftChildLen = tree.children.length;
-            let mid;
-            let resultTree;
-            let rightChildren;
-
-// TODO(perf): Binary search (check overhead) //jslint-ignore-line
-
-            while (ii < tree.children.length) {
-                child = tree.children[ii];
-                if (child.start < offset && offset < child.end) {
-
-// Recurse treeSplit.
-
-                    mid = treeSplit(child, offset);
-                    leftChildLen = ii + 1;
-                    break;
-                }
+            const {children, delta, end} = tree;
+            const childrenRight = [];
+            for (const child of children) {
                 if (child.start >= offset) {
-                    leftChildLen = ii;
-                    break;
+                    childrenRight.push(child);
+                } else if (child.end > offset) {
+
+// Recurse treeSplit, outside a callback, to nest twice as deep.
+
+                    childrenRight.push(treeSplit(child, offset));
                 }
-                ii += 1;
             }
-            rightChildren = tree.children.splice(
-                leftChildLen,
-                tree.children.length - leftChildLen
-            );
-            if (mid !== undefined) {
-                rightChildren.unshift(mid);
-            }
-
-// new rangeTreeCreate().
-
-            resultTree = {
-                children: rightChildren,
-                delta: tree.delta,
-                end: tree.end,
+            tree.children = children.filter(function (child) {
+                return child.start < offset;
+            });
+            tree.end = offset;
+            return {
+                children: childrenRight,
+                delta,
+                end,
                 start: offset
             };
-            tree.end = offset;
-            return resultTree;
         }
 
-// Init startToTreeDict.
+// Init queueList.
 
-        parentTrees.forEach(function (parentTree, parentIi) {
-            parentTree.children.forEach(function (child) {
-
-// Append child with child.start to startToTreeDict.
-
-                dictKeyValueAppend(startToTreeDict, child.start, {
+        parentTrees.forEach(function ({children}, parentIi) {
+            children.forEach(function (tree) {
+                queueList.push({
                     parentIi,
-                    tree: child
+                    tree
                 });
             });
         });
-
-// init queueList.
-
-        queueList = Array.from(startToTreeDict).map(function ([
-            startOffset, trees
-        ]) {
-
-// new StartEvent().
-
-            return [
-                startOffset, trees
-            ];
-        }).sort(function (aa, bb) {
-            return aa[0] - bb[0];
+        queueList.sort(function (aa, bb) {
+            return bb.tree.start - aa.tree.start;
         });
-        while (true) {
-            if (nextXxx()) {
-                break;
+
+// Merge each range [start, end) of overlapping children into one child. Those
+// at <start> set <end>, and one that goes past <end> is split.
+
+        while (queueList.length > 0) {
+            const parentToChildDict = new Map();    // Map parent to children.
+            const rangeList = [queueList.pop()];
+            const {start} = rangeList[0].tree;
+            let {end} = rangeList[0].tree;
+            while (queueList.at(-1)?.tree.start < end) {
+                const elem = queueList.pop();
+                if (elem.tree.start === start) {
+                    end = Math.max(end, elem.tree.end);
+                }
+                rangeList.push(elem);
             }
+            for (const {parentIi, tree} of rangeList) {
+                if (tree.end > end) {
+
+// Requeue the right-side.
+
+                    queueList.push({
+                        parentIi,
+                        tree: treeSplit(tree, end)
+                    });
+                }
+                dictKeyValueAppend(parentToChildDict, parentIi, tree);
+            }
+
+// Recurse mergeTreeList.
+
+            resultChildren.push(mergeTreeList(
+                Array.from(parentToChildDict.values()).map(function (nested) {
+                    return (
+                        (
+                            nested[0].start === start &&
+                            nested[0].end === end
+                        )
+                        ? nested[0]
+                        : {
+                            children: nested,
+                            delta: 0,
+                            end,
+                            start
+                        }
+                    );
+                })
+            ));
         }
         return resultChildren;
     }
@@ -13036,9 +12839,7 @@ function v8CoverageListMerge(processCovs) {
 
 // Normalize-and-sort functions[xxx].ranges.
 
-        scriptCov.functions.forEach(function (funcCov) {
-            sortFunc(funcCov);
-        });
+        scriptCov.functions.forEach(sortFunc);
 
 // Sort functions by root range (pre-order sort).
 
@@ -13066,7 +12867,7 @@ function v8CoverageListMerge(processCovs) {
             };
             let parent;
             let parentCount;
-            if (root === undefined) {
+            if (!root) {
                 root = node;
                 stack.push([
                     node, range.count
@@ -13135,7 +12936,7 @@ function v8CoverageListMerge(processCovs) {
                 children.push(head);
             }
             tree.children.forEach(function (child) {
-                if (head === undefined) {
+                if (!head) {
                     head = child;
                 } else if (
                     child.delta === head.delta && child.start === curEnd
@@ -13147,7 +12948,7 @@ function v8CoverageListMerge(processCovs) {
                 }
                 curEnd = child.end;
             });
-            if (head !== undefined) {
+            if (head) {
                 endChain();
             }
             if (children.length === 1) {
@@ -13305,11 +13106,7 @@ function v8CoverageListMerge(processCovs) {
 // assert: `funcCov.ranges.length > 0`
 // assert: `funcCov.ranges` is sorted
 
-                count += (
-                    funcCov.count !== undefined
-                    ? funcCov.count
-                    : funcCov.ranges[0].count
-                );
+                count += funcCov.count ?? funcCov.ranges[0].count;
                 if (funcCov.isBlockCoverage) {
                     trees.push(treeFromSortedRanges(funcCov.ranges));
                 }
