@@ -412,6 +412,9 @@ jstestDescribe((
             [new ArrayBuffer(0), null],
             [new ArrayBuffer(1), null],
             [new Date(0), "1970-01-01T00:00:00.000Z"],
+            // r5 2026-12-31: bound as text "null", "[object Object]"
+            [new Date(NaN), null],
+            [{toJSON: () => ({aa: 1})}, "{\"aa\":1}"],
             [new RegExp(), "{}"],
             [new TextEncoder().encode(""), null],
             [new TextEncoder().encode("\u0000"), null],
@@ -669,6 +672,16 @@ jstestDescribe((
                 sql: undefined
             });
         }, "syntax error");
+        // test empty-sql handling-behavior - 'PRAGMA noop' cut 2026-12-31
+        await Promise.all([
+            ["", []],
+            [" \n", []],
+            [";;", []],
+            ["-- aa", []],
+            [";-- aa\n;SELECT 1 AS aa;;-- bb", [[{aa: 1}]]]
+        ].map(async function ([sql, valExpected]) {
+            assertJsonEqual(await dbExecAsync({db, sql}), valExpected);
+        }));
         // an empty sqlite message still fails [squash review 2026-12-19]
         await assertErrorThrownAsync(function () {
             return dbExecAsync({
@@ -791,11 +804,14 @@ SELECT * FROM testDbExecAsync2;
         "test dbOpenAsync handling-behavior"
     ), async function test_dbOpenAsync() {
         // test auto-finalization handling-behavior
+        // force gc, else ~1 in 20 runs end with this pending 2026-12-31
+        const timerInterval = setInterval(globalThis.gc, 50);
         await new Promise(function (resolve) {
             dbOpenAsync({
                 afterFinalization: resolve
             });
         });
+        clearInterval(timerInterval);
         // test null-case handling-behavior
         await dbOpenAsync({});
     });
@@ -1878,6 +1894,52 @@ SELECT
                     }
                 );
             }));
+        }));
+        // window - each frame equals the plain aggregate over its own rows,
+        // with NULLs entering, leaving and filling a frame
+        await Promise.all([
+            [5, 0], [2, 0], [0, 0], [1, 1], [3, 2]
+        ].map(async function ([preceding, following]) {
+            assertJsonEqual(await dbExecAndReturnLastRow({
+                db,
+                sql: (`
+WITH
+    __tmp1 AS (
+        SELECT
+                value AS ii,
+                IIF(
+                    value % 7 = 3 OR value BETWEEN 20 AND 29,
+                    NULL,
+                    1000 + (value * value) % 11
+                ) AS xx
+            FROM GENERATE_SERIES(1, 60)
+    ),
+    __tmp2 AS (
+        SELECT
+                ii,
+                STDEV(xx) OVER (
+                    ORDER BY ii ROWS BETWEEN
+                    ${preceding} PRECEDING AND ${following} FOLLOWING
+                ) AS aa
+            FROM __tmp1
+    ),
+    __tmp3 AS (
+        SELECT
+                aa,
+                (
+                    SELECT STDEV(xx) FROM __tmp1
+                    WHERE __tmp1.ii BETWEEN __tmp2.ii - ${preceding}
+                        AND __tmp2.ii + ${following}
+                ) AS bb
+            FROM __tmp2
+    )
+SELECT
+        COUNT(*) AS nn,
+        SUM((aa IS NULL) <> (bb IS NULL)) AS nnull,
+        SUM(ABS(aa - bb) > 1e-6) AS ndiff
+    FROM __tmp3;
+                `)
+            }), {ndiff: 0, nn: 60, nnull: 0}, {following, preceding});
         }));
     });
     jstestIt((

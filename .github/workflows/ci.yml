@@ -28,7 +28,6 @@ jobs:
         node_version:
           - "26"
         os:
-          - macos-15-intel
           - macos-latest
           - ubuntu-26.04
           - windows-latest

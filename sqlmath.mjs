@@ -622,7 +622,7 @@ async function dbCallAsync(baton, argList, mode, db) {
             profileStart = Date.now();
             sql = String(argList[1]);
             // sql-hash - remove comment
-            sql = sql.replace((/\s*?--.*?$/gm), "");
+            sql = sql.replace((/--.*?$/gm), "");
             // sql-hash - remove vowel
             sql = sql.replace((/[aeiou]\b/gi), "\u0000$&");
             sql = sql.replace((/([bcdfghjklmnpqrstvwxyz])[aeiou]+/gi), "$1");
@@ -862,7 +862,7 @@ async function dbExecAsync({
             // 0. db
             db,
             // 1. sql
-            String(sql) + "\n;\nPRAGMA noop",
+            String(sql),
             // 2. bindList.length
             Object.keys(bindList).length,
             // 3. bindByKey
@@ -1327,11 +1327,17 @@ function jsbatonSetValue(baton, argi, val, bufi, referenceList) {
             break;
         }
         // 1.object
-        val = new TextEncoder().encode(
-            typeof val.toJSON === "function"
-            ? val.toJSON()
-            : JSON.stringify(val)
-        );
+        if (typeof val.toJSON === "function") {
+            // bind what it returns - an invalid date is null, not text
+            return jsbatonSetValue(
+                baton,
+                argi,
+                val.toJSON(),
+                bufi,
+                referenceList
+            );
+        }
+        val = new TextEncoder().encode(JSON.stringify(val));
         vtype = SQLITE_DATATYPE_TEXT;
         vsize = 4 + val.byteLength;
     }
