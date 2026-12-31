@@ -183,17 +183,8 @@ shCiBaseCustomArtifactUpload() {(set -e
     rm -f libomp.*
     case "$(uname)" in
     Darwin*)
-        rm -f ./*darwin.so
-        case $(uname -m) in
-        arm64)
-            rm -f ./*darwin*arm64*
-            rm -f ./*macos*arm64*
-            ;;
-        x86_64)
-            rm -f ./*darwin*x64*
-            rm -f ./*macos*x86_64*
-            ;;
-        esac
+        rm -f ./*darwin*
+        rm -f ./*macos*
         # save libomp
         cp ../../../sqlmath/libomp* ./
         ;;
@@ -449,6 +440,7 @@ require("assert")(require("./package.json").name !== "sqlmath");
     then
         COVERAGE_EXCLUDE="$COVERAGE_EXCLUDE --exclude=sqlmath.mjs"
     fi
+    NODE_TEST_OPTION="$NODE_TEST_OPTION --expose-gc"
     NODE_TEST_OPTION="$NODE_TEST_OPTION --trace-uncaught --trace-warnings"
     # shellcheck disable=SC2086
     shRunWithCoverage $COVERAGE_EXCLUDE node $NODE_TEST_OPTION test.mjs
@@ -497,7 +489,7 @@ shSqlmathUpdate() {(set -e
             rm -rf ".$DIR"
             mv "$DIR" ".$DIR"
         fi
-        shRollupFetch asset_sqlmath_external_rollup.js
+        shRollupFetch asset_sqlmath_external_rollup.mjs
         shRollupFetch index.html
         shRollupFetch sqlmath_base.h
         shRollupFetch sqlmath_external_sqlite.c
@@ -514,7 +506,7 @@ shSqlmathUpdate() {(set -e
     then
         for FILE in \
             .ci.sh \
-            asset_sqlmath_external_rollup.js \
+            asset_sqlmath_external_rollup.mjs \
             cpplint.py \
             index.html \
             setup.py \

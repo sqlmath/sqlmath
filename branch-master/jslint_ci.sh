@@ -551,14 +551,8 @@ import moduleFs from "fs";
             exit 1
         fi
     done
-    JSLINT_BETA=1 node jslint.mjs .
-    for FILE in .ci.sh .ci2.sh
-    do
-        if [ -f "$FILE" ]
-        then
-            JSLINT_BETA=1 node jslint.mjs "$FILE"
-        fi
-    done
+    # shellcheck disable=SC2086
+    JSLINT_BETA=1 node jslint.mjs . $FILE_LIST
     if (command -v shCiLintCustom >/dev/null)
     then
         shCiLintCustom
@@ -742,7 +736,7 @@ import moduleFs from "fs";
                 `shDirHttplinkValidate - insecure-link - ${file} - ${url}`
             );
             // ignore duplicate-link
-            if (dict.hasOwnProperty(url)) {
+            if (Object.hasOwn(dict, url)) {
                 return "";
             }
             dict[url] = true;
@@ -780,7 +774,7 @@ import moduleFs from "fs";
                 return "";
             }
             // ignore duplicate-link
-            if (dict.hasOwnProperty(url)) {
+            if (Object.hasOwn(dict, url)) {
                 return "";
             }
             dict[url] = true;
@@ -3353,7 +3347,7 @@ function replaceListReplace(replaceList, data) {
         }
         elem.prefix = elem.url.split("/").slice(0, 7).join("/");
         // fetch dateCommitted
-        if (!repoDict.hasOwnProperty(elem.prefix)) {
+        if (!Object.hasOwn(repoDict, elem.prefix)) {
             repoDict[elem.prefix] = true;
             promiseList.push(fetch(elem.prefix.replace(
                 "/blob/",
@@ -3762,31 +3756,21 @@ function globExclude({
    }
    return "[" + strClass[ii] + "]";
   });
-  strRegex = new RegExp("^" + strRegex + "$", "gm");
+  strRegex = new RegExp("^" + strRegex + "$");
   return strRegex;
  }
  globAssertNotWeird(excludeList, "pattern");
  globAssertNotWeird(includeList, "pattern");
  globAssertNotWeird(pathnameList, "pathname");
- pathnameList = pathnameList.join("\n");
  if (includeList.length > 0) {
   includeList = includeList.map(globToRegexp);
-  includeList.forEach(function (pattern) {
-   pathnameList = pathnameList.replace(pattern, "\u0000$&");
+  pathnameList = pathnameList.filter(function (pathname) {
+   return includeList.some((rgx) => rgx.test(pathname));
   });
-  pathnameList = pathnameList.replace((
-   /^[^\u0000].*/gm
-  ), "");
-  pathnameList = pathnameList.replace((
-   /^\u0000+/gm
-  ), "");
  }
  excludeList = excludeList.map(globToRegexp);
- excludeList.forEach(function (pattern) {
-  pathnameList = pathnameList.replace(pattern, "");
- });
- pathnameList = pathnameList.split("\n").filter(function (elem) {
-  return elem;
+ pathnameList = pathnameList.filter(function (pathname) {
+  return !excludeList.some((rgx) => rgx.test(pathname));
  });
  return {
   excludeList,
@@ -3802,10 +3786,10 @@ function htmlEscape(str) {
 }
 async function moduleFsInit() {
 
- if (moduleFs !== undefined) {
+ if (moduleFs) {
   return;
  }
- if (moduleFsInitResolveList !== undefined) {
+ if (moduleFsInitResolveList) {
   return new Promise(function (resolve) {
    moduleFsInitResolveList.push(resolve);
   });
@@ -3839,7 +3823,7 @@ function v8CoverageListMerge(processCovs) {
 
  function dictKeyValueAppend(dict, key, value) {
   let list = dict.get(key);
-  if (list === undefined) {
+  if (!list) {
    list = [];
    dict.set(key, list);
   }
@@ -3861,156 +3845,78 @@ function v8CoverageListMerge(processCovs) {
  }
 
  function mergeTreeListToChildren(parentTrees) {
-  let openRange;
-  let parentToChildDict = new Map();   // Map parent to child.
-  let queueList;
-  let queueListIi = 0;
-  let queueOffset;
-  let queueTrees;
-  let resultChildren = [];
-  let startToTreeDict = new Map();  // Map tree.start to tree.
-  function nextXxx() {
-   let [
-    nextOffset, nextTrees
-   ] = queueList[queueListIi] || [];
-   let openRangeEnd;
-   if (queueTrees === undefined) {
-    queueListIi += 1;
-   } else if (nextOffset === undefined || nextOffset > queueOffset) {
-    nextOffset = queueOffset;
-    nextTrees = queueTrees;
-    queueTrees = undefined;
-   } else {
-    if (nextOffset === queueOffset) {
-     queueTrees.forEach(function (tree) {
-      nextTrees.push(tree);
-     });
-     queueTrees = undefined;
-    }
-    queueListIi += 1;
-   }
-   if (nextOffset === undefined) {
-    if (openRange !== undefined) {
-     resultAppendNextChild();
-    }
-    return true;
-   }
-   if (openRange !== undefined && openRange.end <= nextOffset) {
-    resultAppendNextChild();
-    openRange = undefined;
-   }
-   if (openRange === undefined) {
-    openRangeEnd = nextOffset + 1;
-    nextTrees.forEach(function ({
-     parentIi,
-     tree
-    }) {
-     openRangeEnd = Math.max(openRangeEnd, tree.end);
-     dictKeyValueAppend(parentToChildDict, parentIi, tree);
-    });
-    queueOffset = openRangeEnd;
-    openRange = {
-     end: openRangeEnd,
-     start: nextOffset
-    };
-   } else {
-    nextTrees.forEach(function ({
-     parentIi,
-     tree
-    }) {
-     let right;
-     if (tree.end > openRange.end) {
-      right = treeSplit(tree, openRange.end);
-      if (queueTrees === undefined) {
-       queueTrees = [];
-      }
-      queueTrees.push({
-       parentIi,
-       tree: right
-      });
-     }
-     dictKeyValueAppend(parentToChildDict, parentIi, tree);
-    });
-   }
-  }
-  function resultAppendNextChild() {
-   let treesMatching = [];
-   parentToChildDict.forEach(function (nested) {
-    if (
-     nested.length === 1 &&
-     nested[0].start === openRange.start &&
-     nested[0].end === openRange.end
-    ) {
-     treesMatching.push(nested[0]);
-    } else {
-     treesMatching.push({
-      children: nested,
-      delta: 0,
-      end: openRange.end,
-      start: openRange.start
-     });
-    }
-   });
-   parentToChildDict.clear();
-   resultChildren.push(mergeTreeList(treesMatching));
-  }
+  const queueList = [];   // Stack of children, lowest tree.start last.
+  const resultChildren = [];
   function treeSplit(tree, offset) {
-   let child;
-   let ii = 0;
-   let leftChildLen = tree.children.length;
-   let mid;
-   let resultTree;
-   let rightChildren;
-   while (ii < tree.children.length) {
-    child = tree.children[ii];
-    if (child.start < offset && offset < child.end) {
-     mid = treeSplit(child, offset);
-     leftChildLen = ii + 1;
-     break;
-    }
+   const {children, delta, end} = tree;
+   const childrenRight = [];
+   for (const child of children) {
     if (child.start >= offset) {
-     leftChildLen = ii;
-     break;
+     childrenRight.push(child);
+    } else if (child.end > offset) {
+     childrenRight.push(treeSplit(child, offset));
     }
-    ii += 1;
    }
-   rightChildren = tree.children.splice(
-    leftChildLen,
-    tree.children.length - leftChildLen
-   );
-   if (mid !== undefined) {
-    rightChildren.unshift(mid);
-   }
-   resultTree = {
-    children: rightChildren,
-    delta: tree.delta,
-    end: tree.end,
+   tree.children = children.filter(function (child) {
+    return child.start < offset;
+   });
+   tree.end = offset;
+   return {
+    children: childrenRight,
+    delta,
+    end,
     start: offset
    };
-   tree.end = offset;
-   return resultTree;
   }
-  parentTrees.forEach(function (parentTree, parentIi) {
-   parentTree.children.forEach(function (child) {
-    dictKeyValueAppend(startToTreeDict, child.start, {
+  parentTrees.forEach(function ({children}, parentIi) {
+   children.forEach(function (tree) {
+    queueList.push({
      parentIi,
-     tree: child
+     tree
     });
    });
   });
-  queueList = Array.from(startToTreeDict).map(function ([
-   startOffset, trees
-  ]) {
-   return [
-    startOffset, trees
-   ];
-  }).sort(function (aa, bb) {
-   return aa[0] - bb[0];
+  queueList.sort(function (aa, bb) {
+   return bb.tree.start - aa.tree.start;
   });
-  while (true) {
-   if (nextXxx()) {
-    break;
+  while (queueList.length > 0) {
+   const parentToChildDict = new Map(); // Map parent to children.
+   const rangeList = [queueList.pop()];
+   const {start} = rangeList[0].tree;
+   let {end} = rangeList[0].tree;
+   while (queueList.at(-1)?.tree.start < end) {
+    const elem = queueList.pop();
+    if (elem.tree.start === start) {
+     end = Math.max(end, elem.tree.end);
+    }
+    rangeList.push(elem);
    }
+   for (const {parentIi, tree} of rangeList) {
+    if (tree.end > end) {
+     queueList.push({
+      parentIi,
+      tree: treeSplit(tree, end)
+     });
+    }
+    dictKeyValueAppend(parentToChildDict, parentIi, tree);
+   }
+   resultChildren.push(mergeTreeList(
+    Array.from(parentToChildDict.values()).map(function (nested) {
+     return (
+      (
+       nested[0].start === start &&
+       nested[0].end === end
+      )
+      ? nested[0]
+      : {
+       children: nested,
+       delta: 0,
+       end,
+       start
+      }
+     );
+    })
+   ));
   }
   return resultChildren;
  }
@@ -4024,9 +3930,7 @@ function v8CoverageListMerge(processCovs) {
 
  function sortScript(scriptCov) {
 
-  scriptCov.functions.forEach(function (funcCov) {
-   sortFunc(funcCov);
-  });
+  scriptCov.functions.forEach(sortFunc);
   scriptCov.functions.sort(function (aa, bb) {
    return compareRangeList(aa.ranges[0], bb.ranges[0]);
   });
@@ -4045,7 +3949,7 @@ function v8CoverageListMerge(processCovs) {
    };
    let parent;
    let parentCount;
-   if (root === undefined) {
+   if (!root) {
     root = node;
     stack.push([
      node, range.count
@@ -4101,7 +4005,7 @@ function v8CoverageListMerge(processCovs) {
     children.push(head);
    }
    tree.children.forEach(function (child) {
-    if (head === undefined) {
+    if (!head) {
      head = child;
     } else if (
      child.delta === head.delta && child.start === curEnd
@@ -4113,7 +4017,7 @@ function v8CoverageListMerge(processCovs) {
     }
     curEnd = child.end;
    });
-   if (head !== undefined) {
+   if (head) {
     endChain();
    }
    if (children.length === 1) {
@@ -4196,11 +4100,7 @@ function v8CoverageListMerge(processCovs) {
     return;
    }
    funcCovs.forEach(function (funcCov) {
-    count += (
-     funcCov.count !== undefined
-     ? funcCov.count
-     : funcCov.ranges[0].count
-    );
+    count += funcCov.count ?? funcCov.ranges[0].count;
     if (funcCov.isBlockCoverage) {
      trees.push(treeFromSortedRanges(funcCov.ranges));
     }

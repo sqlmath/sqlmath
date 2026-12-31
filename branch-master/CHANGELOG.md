@@ -1,13 +1,24 @@
 # Changelog
 
 # Todo
-- sqlmath - Update function dbTableImportAsync() with excel/xlsx support.
-- sqlmath - Add file asset_sheetjs_rollup.mjs.
-- sqlmath - Streamline and optimize sql-function WIN_SINEFIT2().
-- sqlite - Add similar error-handling from builtin-sql-function PERCENTILE() into custom-sql-function QUANTILE().
 - none
 
+# v2026.12.30
+- sqlmath - Breaking: cut sha256(), use sqlite's sha3(), its digests differ; lgbm_dataset*(), lgbm_*file(), lgbm_trainfromdataset(), normalizewith*(), sqrtwithsign(), squaredwithsign(); lastblob; js exports SQLITE_OPEN_*, most LGBM_*.
+- sqlmath - Breaking: dbTableImportAsync(), python db_table_import() with no mode read csv, was json; asset_sqlmath_external_rollup.js renamed .mjs.
+- sqlmath - Import xlsx, xls, xlsb, ods in dbTableImportAsync(); csvFromListofList(), csvToListofList() take mode csv, json, tsv, xlsx.
+- sqlmath - Bugfix: a bad addon argument crashed node; dbExecAsync returns REAL bit-exact.
+- sqlmath - Bugfix: python bound 1.0 as integer, np.float64 as text; node bound an invalid date as text 'null'.
+- sqlmath - Bugfix: worker.terminate() and out of memory crashed; STDEV() NULLs.
+- sqlmath - Large json results take linear time, 550 MB in 3 s, was over 45 s.
+- ci - Drop prebuilt Intel Mac wheel; README fixes; sqlite glue -782 lines.
+- jslint - Allow destructuring defaults on any target; warn 'aa.hasOwnProperty(bb)', '(aa?.[0]) = bb', 'new Aa?.()'.
+
 # v2026.11.29
+- sqlmath - win_sinefit2 drops dead keys mrr, vrr, rra; window step 3 -> 2, blob layout changed.
+- sqlmath - bugfix - win_sinefit2 sine fits residuals of the current window line, not each point's insertion-time line.
+- sqlmath - bugfix - dbExecAsync returns REAL at 17 digits, was 15: off by <= 5e-15, DBL_MAX as Infinity.
+- sqlmath - bugfix - win_sinefit2 phase pick compares raw residual sums, not an EMA-centered sum; see rises ~9%.
 - sqlmath - Fix lgbm_* sql-functions segfaulting when lgbm_dlopen() was not called; they error instead.
 - ci - Replace 'shGithubPrCreate', 'shGithubPrCleanup', 'shGithubReleaseCreate' with 'shGithubPrFlow <branch|create|merge|merge_rebase|merge_squash|cleanup|release|publish> <origin|upstream>', each step safe to re-run, and 'shGithubPrFlow all <origin|upstream> <pr|release>' to resume the whole flow unattended.
 - jslint - Allow computed and string-key property-names, 'super.aa' under option this, and member-access on a parenthesized expression '(aa + bb).padEnd(cc)'; require parens on an arrow-function operand 'aa || ((bb) => cc)'.

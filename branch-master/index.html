@@ -6,7 +6,7 @@
     <title>sqlmath demo</title>
     <link rel="modulepreload" href="sqlmath.mjs" />
     <link rel="modulepreload" href="sqlmath_wasm.js" />
-    <script defer src="asset_sqlmath_external_rollup.js"></script>
+    <link rel="modulepreload" href="asset_sqlmath_external_rollup.mjs" />
     <script type="module" src="./sqlmath_browser.mjs"></script>
 <style>
 /*jslint-disable*/
@@ -960,6 +960,7 @@ button:hover {
     <button data-action="dbtableImportCsv" style="border-bottom: 1px solid #999;">table - import from csv file</button>
     <button data-action="dbtableImportJson" style="border-bottom: 1px solid #999;">table - import from json file</button>
     <button data-action="dbtableImportTsv" style="border-bottom: 1px solid #999;">table - import from tsv file</button>
+    <button data-action="dbtableImportXlsx" style="border-bottom: 1px solid #999;">table - import from xlsx file</button>
 </div>
 <div id="tocEditor1">
     <div class="tocTitle">sqlite editor</div>
@@ -1017,12 +1018,16 @@ fork on github
     <a class="contextmenuElem" data-dbtype="chart" data-action="dbtableSaveCsv">chart - save to csv</a>
     <a class="contextmenuElem" data-dbtype="chart" data-action="dbtableSaveJson">chart - save to json</a>
     <a class="contextmenuElem" data-dbtype="chart" data-action="dbtableSaveSql">chart - save to sql</a>
+    <a class="contextmenuElem" data-dbtype="chart" data-action="dbtableSaveTsv">chart - save to tsv</a>
+    <a class="contextmenuElem" data-dbtype="chart" data-action="dbtableSaveXlsx">chart - save to xlsx</a>
     <!---->
     <a class="contextmenuElem" data-dbtype="query" data-action="dbtableSaveCsv">query - save to csv</a>
     <a class="contextmenuElem" data-dbtype="query" data-action="dbtableSaveJson">query - save to json</a>
     <a class="contextmenuElem" data-dbtype="query" data-action="dbtableSaveSql">query - save to sql</a>
+    <a class="contextmenuElem" data-dbtype="query" data-action="dbtableSaveTsv">query - save to tsv</a>
+    <a class="contextmenuElem" data-dbtype="query" data-action="dbtableSaveXlsx">query - save to xlsx</a>
     <!---->
-    <a class="contextmenuElem" data-dbtype="table" data-action="dbExport">database - save</a>
+    <a class="contextmenuElem" data-dbtype="table dbtable" data-action="dbExport">database - save</a>
     <!---->
     <a class="contextmenuElem" data-dbtype="row" data-action="dbrowInsert">row - insert</a>
     <a class="contextmenuElem" data-dbtype="row" data-action="dbrowUpdate">row - update</a>
@@ -1032,6 +1037,8 @@ fork on github
     <a class="contextmenuElem" data-dbtype="table" data-action="dbtableSaveCsv">table &nbsp;&nbsp; - save to csv</a>
     <a class="contextmenuElem" data-dbtype="table" data-action="dbtableSaveJson">table &nbsp;&nbsp; - save to json</a>
     <a class="contextmenuElem" data-dbtype="table" data-action="dbtableSaveSql">table &nbsp;&nbsp; - save to sql</a>
+    <a class="contextmenuElem" data-dbtype="table" data-action="dbtableSaveTsv">table &nbsp;&nbsp; - save to tsv</a>
+    <a class="contextmenuElem" data-dbtype="table" data-action="dbtableSaveXlsx">table &nbsp;&nbsp; - save to xlsx</a>
     <!---->
     <div class="contextmenuDivider" data-dbtype="table"></div>
     <a class="contextmenuElem" data-dbtype="table" data-action="dbcolumnAdd">column &nbsp; - add</a>
@@ -1039,7 +1046,7 @@ fork on github
     <a class="contextmenuElem" data-dbtype="table" data-action="dbcolumnDrop">column &nbsp; - drop</a>
     <div class="contextmenuDivider" data-dbtype="table"></div>
     <a class="contextmenuElem contextmenuWarning" data-dbtype="table" data-action="dbtableDrop">table &nbsp;&nbsp; - drop</a>
-    <a class="contextmenuElem contextmenuWarning" data-dbtype="table" data-action="dbDetach">database - detach and close</a>
+    <a class="contextmenuElem contextmenuWarning" data-dbtype="table dbtable" data-action="dbDetach">database - detach and close</a>
     <!---->
     <div class="contextmenuDivider" data-dbtype="row"></div>
     <a class="contextmenuElem contextmenuWarning" data-dbtype="row" data-action="dbrowDelete">row - delete</a>

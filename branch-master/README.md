@@ -9,7 +9,7 @@
 
 # Status
 
-| Branch | [master<br>(v2026.11.29)](https://github.com/sqlmath/sqlmath/tree/master) | [beta<br>(Web Demo)](https://github.com/sqlmath/sqlmath/tree/beta) | [alpha<br>(Development)](https://github.com/sqlmath/sqlmath/tree/alpha) |
+| Branch | [master<br>(v2026.12.30)](https://github.com/sqlmath/sqlmath/tree/master) | [beta<br>(Web Demo)](https://github.com/sqlmath/sqlmath/tree/beta) | [alpha<br>(Development)](https://github.com/sqlmath/sqlmath/tree/alpha) |
 |--:|:--:|:--:|:--:|
 | CI | [![ci](https://github.com/sqlmath/sqlmath/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sqlmath/sqlmath/actions?query=branch%3Amaster) | [![ci](https://github.com/sqlmath/sqlmath/actions/workflows/ci.yml/badge.svg?branch=beta)](https://github.com/sqlmath/sqlmath/actions?query=branch%3Abeta) | [![ci](https://github.com/sqlmath/sqlmath/actions/workflows/ci.yml/badge.svg?branch=alpha)](https://github.com/sqlmath/sqlmath/actions?query=branch%3Aalpha) |
 | Coverage | [![coverage](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/coverage_badge.svg)](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/index.html) | [![coverage](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/coverage_badge.svg)](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/index.html) | [![coverage](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/coverage_badge.svg)](https://sqlmath.github.io/sqlmath/branch-master/.artifact/coverage/index.html) |
@@ -37,9 +37,8 @@
     - [Arrays](#arrays)
     - [Date/Time](#datetime)
     - [Time Series / Signal Processing](#time-series--signal-processing)
-    - [Compression](#compression)
+    - [Compression & Hashing](#compression--hashing)
     - [Type Casting](#type-casting)
-    - [Cryptography](#cryptography)
 
 5. [Machine Learning with LightGBM](#machine-learning-with-lightgbm)
     - [Training from a Table](#training-from-a-table)
@@ -95,7 +94,7 @@ SQLite is everywhere — it's the most deployed database in the world. But it la
 **What you get:**
 - **20+ built-in functions** for math, statistics, arrays, dates, and compression
 - **LightGBM integration** — train and predict ML models directly in SQL
-- **Zero dependencies** — single binary, no external libraries needed
+- **Zero dependencies** — everything is bundled, nothing else to install
 - **Multi-platform** — Python, Node.js, browser (WebAssembly)
 
 
@@ -128,7 +127,7 @@ db_exec(db=db, sql="""
 result = db_exec(db=db, sql="""
     SELECT
         AVG(price) AS mean_price,
-        MEDIAN2(price) AS median_price,
+        MEDIAN(price) AS median_price,
         STDEV(price) AS stdev_price
     FROM prices
 """)
@@ -189,10 +188,6 @@ Try it live: **[sqlmath.github.io/sqlmath](https://sqlmath.github.io/sqlmath/ind
 | Function | Description |
 |----------|-------------|
 | `squared(x)` | Square of x |
-| `squaredwithsign(x)` | Square preserving sign (negative input → negative output) |
-| `sqrtwithsign(x)` | Square root preserving sign |
-| `normalizewithsqrt(x)` | Normalize using square root |
-| `normalizewithsquared(x)` | Normalize using square |
 
 
 <br><br>
@@ -201,9 +196,8 @@ Try it live: **[sqlmath.github.io/sqlmath](https://sqlmath.github.io/sqlmath/ind
 
 | Function | Description |
 |----------|-------------|
-| `MEDIAN2(x)` | Median value (aggregate) |
+| `MEDIAN(x)` | Median value (aggregate) |
 | `PERCENTILE(x, p)` | Percentile at p (aggregate) |
-| `QUANTILE(x, q)` | Quantile at q (aggregate) |
 | `STDEV(x)` | Standard deviation (sample, window-capable) |
 
 
@@ -233,6 +227,16 @@ Try it live: **[sqlmath.github.io/sqlmath](https://sqlmath.github.io/sqlmath/ind
 
 sqlmath extends SQLite's date functions with integer-format conversions (YYYYMMDDHHMMSS).
 
+| Function | Description |
+|----------|-------------|
+| `IDATEFROM('2026-12-31 13:35:00')` | Text to integer `20261231133500` |
+| `IDATEYMDFROM('2026-12-31 13:35:00')` | Text to integer `20261231` |
+| `IDATEFROMEPOCH(1798724100)` | Unix-epoch to integer `20261231133500` |
+| `IDATEYMDFROMEPOCH(1798724100)` | Unix-epoch to integer `20261231` |
+| `IDATETO('ITEXT', 20261231133500)` | Integer to text `2026-12-31 13:35:00` |
+| `IDATETOEPOCH(20261231133500)` | Integer to unix-epoch `1798724100` |
+| `IDATEADD(20261231133500, '+1 day')` | Add SQLite modifiers: `20270101133500` |
+
 
 <br><br>
 
@@ -242,22 +246,34 @@ sqlmath extends SQLite's date functions with integer-format conversions (YYYYMMD
 |----------|-------------|
 | `WIN_SINEFIT2(...)` | Fit sine wave to data (aggregate window function) |
 | `SINEFIT_REFITLAST(...)` | Refit sine wave with new data point |
+| `SINEFIT_EXTRACT(fit, i, key, 0)` | Read one value, e.g. key `'lbb'` (slope), from fit of column i |
+| `WIN_QUANTILE2(q, x, ...)` | Running quantiles, returns an array (aggregate window function) |
 
-> `STDEV`, `WIN_QUANTILE2` and `WIN_SINEFIT2` assume a window frame ending at
+> `WIN_QUANTILE2` and `WIN_SINEFIT2` assume a window frame ending at
 > `CURRENT ROW`. With `k FOLLOWING` (k > 0), the last k rows return stale
 > values.
+>
+> Windowed `STDEV` keeps a running sum. After a value far larger than the rest
+> leaves the frame, e.g. `1e9` among values near `1`, later rows stay inexact;
+> after an infinite value they stay `NULL`. Filter such rows first.
 
 
 <br><br>
 
-### Compression
+### Compression & Hashing
 
 | Function | Description |
 |----------|-------------|
 | `GZIP_COMPRESS(blob)` | Compress BLOB with gzip |
 | `GZIP_UNCOMPRESS(blob)` | Decompress gzip BLOB |
+| `sha3(data, bits)` | SHA-3 hash (returns BLOB), bits 224, 256 (default), 384 or 512 |
 
-> **Note:** Input must be BLOB. Use `CAST(text AS BLOB)` for text data.
+> **Note:** `GZIP_*` input must be BLOB. Use `CAST(text AS BLOB)` for text data.
+
+```sql
+SELECT HEX(sha3('hello')) AS hash;
+-- 3338BE694F50C5F338814986CDF0686453A888B84F424D792AF4B9202398F392
+```
 
 
 <br><br>
@@ -274,25 +290,9 @@ sqlmath extends SQLite's date functions with integer-format conversions (YYYYMMD
 
 <br><br>
 
-### Cryptography
-
-| Function | Description |
-|----------|-------------|
-| `sha256(data)` | SHA-256 hash (returns BLOB) |
-
-```sql
-SELECT HEX(sha256('hello')) AS hash;
--- 2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824
-```
-
-
-<br><br>
-
 # Machine Learning with LightGBM
 
 sqlmath embeds [LightGBM](https://lightgbm.readthedocs.io/) for gradient boosting directly in SQL queries. Train models on your data without leaving SQL — no data shuffle to Python needed.
-
-> **Python users:** You must call `lgbm_dlopen()` before using any `lgbm_*` functions. See [Platform Notes](#platform-notes) for details.
 
 
 <br><br>
@@ -318,7 +318,7 @@ SELECT
             || ' verbosity=0'
         ),
         50,            -- num_iterations
-        10,            -- eval_step (early stopping check interval)
+        10,            -- eval_step (print training metric every 10 rounds)
         'max_bin=15',  -- data parameters
         NULL,          -- reference dataset (NULL for training set)
         -- Columns: first column MUST be the label
@@ -336,14 +336,14 @@ FROM training_data;
 -- Predict on new data using the stored model
 SELECT
     id,
-    LGBM_PREDICTFORTABLE(
+    DOUBLEARRAY_EXTRACT(LGBM_PREDICTFORTABLE(
         (SELECT model FROM model_store),
         0,     -- predict_type (0 = normal probability)
         0,     -- start_iteration
         50,    -- num_iterations
         '',    -- prediction parameters
         feature1, feature2, feature3, feature4
-    ) AS prediction
+    ) OVER (ORDER BY id), 0) AS prediction
 FROM test_data;
 ```
 
@@ -364,8 +364,8 @@ db_table_import(db=db, filename="creditcard.csv", table_name="transactions", mod
 
 # Split 80/20 train/test
 db_exec(db=db, sql="""
-    CREATE TABLE train AS SELECT * FROM transactions WHERE RANDOM() % 5 != 0;
-    CREATE TABLE test AS SELECT * FROM transactions WHERE RANDOM() % 5 = 0;
+    CREATE TABLE train AS SELECT * FROM transactions WHERE rowid % 5 != 0;
+    CREATE TABLE test AS SELECT * FROM transactions WHERE rowid % 5 = 0;
 """)
 
 # Train with automatic class imbalance handling
@@ -403,11 +403,9 @@ db_exec(db=db, sql="""
 
 | Function | Type | Description |
 |----------|------|-------------|
-| `lgbm_dlopen(path)` | scalar | Load LightGBM library (required in Python) |
+| `lgbm_dlopen(path)` | scalar | Load another LightGBM library (the bundled one loads by itself) |
 | `LGBM_TRAINFROMTABLE(params, n_iter, eval, data_params, ref, label, ...)` | aggregate | Train model from table columns |
-| `LGBM_TRAINFROMFILE(params, n_iter, eval, train_file, data_params, test_file)` | scalar | Train from LibSVM file |
-| `LGBM_PREDICTFORTABLE(model, type, start, n, params, ...)` | window | Predict per row |
-| `LGBM_PREDICTFORFILE(model, type, start, n, params, file, header, out)` | scalar | Predict and save to file |
+| `LGBM_PREDICTFORTABLE(model, type, start, n, params, ...)` | window | Predict per row, returns an array - read it with `DOUBLEARRAY_EXTRACT(..., 0)` |
 
 **Complete Example:**
 
@@ -418,7 +416,7 @@ Full notebook with fraud detection, intraday trading signals, and model persiste
 **Kaggle Environment:**
 - Linux x64, Python 3.12, Node.js 24
 - Datasets: [Credit Card Fraud](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (284K transactions), SPY intraday OHLCV
-- sqlmath installs via `pip install sqlmath==2026.11.29`
+- sqlmath installs via `pip install sqlmath==2026.12.30`
 
 
 <br><br>
@@ -443,8 +441,8 @@ result = db_exec(db=db, sql="""
     SELECT
         date,
         close,
-        AVG(close) OVER (ORDER BY date ROWS 20 PRECEDING) AS sma_20,
-        STDEV(close) OVER (ORDER BY date ROWS 20 PRECEDING) AS volatility,
+        AVG(close) OVER (ORDER BY date ROWS 19 PRECEDING) AS sma_20,
+        STDEV(close) OVER (ORDER BY date ROWS 19 PRECEDING) AS volatility,
         PERCENTILE(volume, 50) OVER (ORDER BY date ROWS 5 PRECEDING) AS median_volume
     FROM prices
     ORDER BY date DESC
@@ -473,7 +471,12 @@ db_exec(db=db, sql="""
 
 # 3. Score new data in-database
 db_exec(db=db, sql="""
-    SELECT id, LGBM_PREDICTFORTABLE(model, ...) AS score
+    CREATE TABLE scored AS
+    SELECT
+        id,
+        DOUBLEARRAY_EXTRACT(
+            LGBM_PREDICTFORTABLE(model, ...) OVER (ORDER BY id), 0
+        ) AS score
     FROM new_data, models
 """)
 
@@ -492,7 +495,7 @@ UPDATE documents SET
     content_compressed = GZIP_COMPRESS(CAST(content AS BLOB));
 
 -- Generate content hashes for deduplication
-SELECT HEX(sha256(content)) AS content_hash, COUNT(*)
+SELECT HEX(sha3(content)) AS content_hash, COUNT(*)
 FROM documents
 GROUP BY content_hash
 HAVING COUNT(*) > 1;
@@ -507,15 +510,14 @@ HAVING COUNT(*) > 1;
 |---------|---------|--------|--------|---------|
 | In-database ML | ✅ LightGBM | ❌ | ❌ | ❌ |
 | Zero data shuffle | ✅ | ❌ | ✅ | ✅ |
-| Statistical functions | ✅ 20+ | ✅ | ✅ | ❌ |
-| Browser support | ✅ WASM + LightGBM | ❌ | ✅ DuckDB-Wasm | ✅ official WASM |
+| Statistical functions | ✅ | ✅ | ✅ | ❌ |
+| Browser support | ✅ WASM | ❌ | ✅ DuckDB-Wasm | ✅ official WASM |
 | Single file deployment | ✅ | ❌ | ✅ | ✅ |
 | Memory efficiency | ✅ Streaming | ❌ In-memory | ✅ | ✅ |
 
 **Choose sqlmath when:**
 - You need ML training/inference inside the database
 - Your data is already in SQLite
-- You want ML training/inference in the browser (WebAssembly)
 - You need statistical functions beyond basic SQL
 
 **Choose pandas when:**
@@ -538,7 +540,6 @@ from sqlmath import (
     db_open,           # Open database
     db_close,          # Close database
     db_exec,           # Execute SQL, return results
-    db_exec_and_return_lastblob,  # Execute SQL, return last blob
     db_file_load,      # Load database from file
     db_file_save,      # Save database to file
     db_table_import,   # Import data into table
@@ -557,7 +558,7 @@ result = db_exec(
     sql="SELECT ...",         # SQL statement(s)
     bind_list=[...],          # Bind parameters (list or dict)
     response_type=None,       # None (default) returns list-of-dicts
-                              # "list" | "lastblob" | "arraybuffer"
+                              # "list"
 )
 # Default: [[{'col1': val1, 'col2': val2}, ...]]
 ```
@@ -580,7 +581,6 @@ The JavaScript (Node.js) binding is more mature than Python. Key differences:
 | Feature | Node.js | Python |
 |---------|---------|--------|
 | Async vs sync api | **async only:** `result = await dbExecAsync({...})` | **sync only:** `result = db_exec(...)` |
-| Connection pooling | ✅ `db = await dbOpenAsync({threadCount: 4, ...})` | ❌ `db = db_open(...)` |
 | Type hints | N/A | ❌ Not yet |
 | Context manager | N/A | ❌ `with db_open()` not supported |
 
@@ -664,6 +664,7 @@ PORT=8080 sh jslint_ci.sh shHttpFileServer
 
 # License
 - [sqlite](https://github.com/sqlite/sqlite) is under [public domain](https://www.sqlite.org/copyright.html).
+- [lightgbm](https://github.com/lightgbm-org/LightGBM) is under [MIT License](https://github.com/lightgbm-org/LightGBM/blob/v4.7.0/LICENSE).
 - [jslint](https://github.com/jslint-org/jslint) is under [Unlicense License](https://github.com/jslint-org/jslint/blob/master/LICENSE).
 - [zlib](https://github.com/madler/zlib) is under [zlib License](https://github.com/madler/zlib/blob/v1.3.1/LICENSE).
 - [cpplint.py](cpplint.py) is under [3-Clause BSD License](https://github.com/cpplint/cpplint/blob/2.0.0/LICENSE).
@@ -679,14 +680,12 @@ PORT=8080 sh jslint_ci.sh shHttpFileServer
 <br><br>
 
 ### python pypi publish
+- Publishing a GitHub release uploads to PyPI and npm, by `.github/workflows/publish.yml`.
+- To try a build on TestPyPI first:
 ```shell
 python -m build
-#
-twine upload --repository testpypi dist/sqlmath-2026.11.29*
-py -m pip install --index-url https://test.pypi.org/simple/ sqlmath==2026.11.29
-#
-twine upload dist/sqlmath-2026.11.29*
-pip install sqlmath==2026.11.29
+twine upload --repository testpypi dist/sqlmath-2026.12.30*
+py -m pip install --index-url https://test.pypi.org/simple/ sqlmath==2026.12.30
 ```
 
 
