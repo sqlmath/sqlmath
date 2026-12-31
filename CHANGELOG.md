@@ -4,14 +4,15 @@
 - none
 
 # v2026.12.30
-- sqlmath - Cut to what betadog needs, net -2,605 lines: 22 sql-functions, sha256, lastblob, lgbm file io, pool and arraybuffer modes; win_sinefit2 fixes as v2026.11.29.
-- sqlmath - bugfix - csv cells quoted, NULL as empty; empty errmsg fails as '?'.
-- python - Mirror node: one bind loop, nested nan/inf json binds as null.
-- test - Node and python tests tightened, 100% js coverage, 11 mutants killed.
-- sqlmath - Replace hasOwnProperty() with Object.hasOwn().
-- jslint - Allow destructuring defaults on any target, arrow-function 'async () => await aa' and '() => import(aa)'.
-- jslint - Warn 'aa.hasOwnProperty(bb)', naming 'Object.hasOwn(aa, bb)'.
-- jslint - Warn '(aa?.[0]) = bb', 'new Aa?.()' and a '??' that never varies.
+- sqlmath - Breaking: cut sha256(), use sqlite's sha3(), its digests differ; lgbm_dataset*(), lgbm_*file(), lgbm_trainfromdataset(), normalizewith*(), sqrtwithsign(), squaredwithsign(); lastblob; js exports SQLITE_OPEN_*, most LGBM_*.
+- sqlmath - Breaking: dbTableImportAsync(), python db_table_import() with no mode read csv, was json; asset_sqlmath_external_rollup.js renamed .mjs.
+- sqlmath - Import xlsx, xls, xlsb, ods in dbTableImportAsync(); csvFromListofList(), csvToListofList() take mode csv, json, tsv, xlsx.
+- sqlmath - Bugfix: a bad addon argument crashed node; dbExecAsync returns REAL bit-exact.
+- sqlmath - Bugfix: python bound 1.0 as integer, np.float64 as text; node bound an invalid date as text 'null'.
+- sqlmath - Bugfix: worker.terminate() and out of memory crashed; STDEV() NULLs.
+- sqlmath - Large json results take linear time, 550 MB in 3 s, was over 45 s.
+- ci - Drop prebuilt Intel Mac wheel; README fixes; sqlite glue -782 lines.
+- jslint - Allow destructuring defaults on any target; warn 'aa.hasOwnProperty(bb)', '(aa?.[0]) = bb', 'new Aa?.()'.
 
 # v2026.11.29
 - sqlmath - win_sinefit2 drops dead keys mrr, vrr, rra; window step 3 -> 2, blob layout changed.

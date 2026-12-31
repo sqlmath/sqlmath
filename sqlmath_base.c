@@ -225,18 +225,19 @@ file sqlmath_h - start
 #define STR99_ALLOCA(str99) \
     sqlite3_str __##str99 = { 0 }; \
     sqlite3_str *str99 = &__##str99; \
-    str99->mxAlloc = SIZEOF_BLOB_MAX;
+    /* no cap - past mxAlloc / 2 sqlite reallocs on every append; */ \
+    /* doubling meets its 2 GB malloc limit past ~1 GB, as out of memory */ \
+    str99->mxAlloc = 0xffffffff;
 
+// No sqlite3_str_reset - whatever set the error has already reset <str99>.
 #define STR99_RESULT_ERROR(str99) \
     errcode = sqlite3_str_errcode(str99); \
     if (errcode == SQLITE_ERROR_JSON_ARRAY_INVALID) { \
-        sqlite3_str_reset(str99); \
         sqlite3_result_error(context, \
             "str99ArrayAppendJsonarray - invalid JSON array", -1); \
         goto catch_error; \
     } \
     if (errcode) { \
-        sqlite3_str_reset(str99); \
         sqlite3_result_error_code(context, errcode); \
         goto catch_error; \
     }
@@ -525,6 +526,8 @@ file sqlmath_base - start
 // REVIEWED 2026-12-18 review loop r12, KEPT: the SRC_SQLITE_BASE_C2 #undef
 // guard and SQLITE_MAX_FUNCTION_ARG #ifndef; idate's implied range terms;
 // commented-out debug fprintfs; refitlast trusting columns 1+ nnn (IEEE only).
+// REVIEWED 2026-12-31 dbExec, KEPT: sql text is cut at a NUL character, as
+// sqlite does; an error would add a branch in node and python.
 // REVIEWED 2026-12-18 review loop r11, KEPT: the sinefit-blob type checks in
 // sinefit_extract and refitlast (a validation choice); columntype's repeated
 // 0 -> INTEGER. OVERTURNED r15: %!.15g for REAL in dbExec json, now %.17g.
@@ -730,8 +733,6 @@ SQLMATH_API void dbExec(
     int bindIdx = 0;
     int bindListLength = (int) baton->argv[2];
     int errcode = 0;
-    int ii = 0;
-    int jj = 0;
     int nCol = 0;
     int responseType = (int) baton->argv[4];
     sqlite3 *db = (sqlite3 *) baton->argv[0];
@@ -758,8 +759,7 @@ SQLMATH_API void dbExec(
         JSBATON_ASSERT_OK();
     }
     bindElem = bindList;
-    ii = 1;
-    while (ii <= bindListLength) {
+    for (int ii = 0; ii < bindListLength; ii += 1) {
         // init key
         if (bindByKey) {
             zBind += 1;
@@ -796,7 +796,6 @@ SQLMATH_API void dbExec(
             JSBATON_ASSERT_OK();
         }
         bindElem += 1;
-        ii += 1;
     }
     // bracket database [
     if (responseType != SQLITE_RESPONSETYPE_LASTVALUE) {
@@ -814,11 +813,9 @@ SQLMATH_API void dbExec(
         zSql = zTmp;
         // bind bindList to pStmt
         bindElem = bindList;
-        ii = 1;
-        while (ii <= bindListLength) {
+        for (int ii = 1; ii <= bindListLength; ii += 1) {
             bindIdx = ii;
-            jj = 0;
-            while (jj < 3) {
+            for (int jj = 0; jj < (bindByKey ? 3 : 1); jj += 1) {
                 // if bindByKey, then get idx for given key
                 if (bindByKey) {
                     bindElem->key[0] = bindPrefix[jj];
@@ -844,10 +841,10 @@ SQLMATH_API void dbExec(
                             *(int64_t *) bindElem->buf);
                         break;
                     case SQLITE_DATATYPE_INTEGER_0:
-                        errcode = sqlite3_bind_int(pStmt, bindIdx, 0);
-                        break;
                     case SQLITE_DATATYPE_INTEGER_1:
-                        errcode = sqlite3_bind_int(pStmt, bindIdx, 1);
+                        errcode =
+                            sqlite3_bind_int(pStmt, bindIdx,
+                            bindElem->datatype == SQLITE_DATATYPE_INTEGER_1);
                         break;
                     case SQLITE_DATATYPE_NULL:
                         errcode = sqlite3_bind_null(pStmt, bindIdx);
@@ -869,18 +866,19 @@ SQLMATH_API void dbExec(
                         JSBATON_ASSERT_OK();
                     }
                 }
-                if (!bindByKey) {
-                    break;
-                }
-                jj += 1;
             }
             bindElem += 1;
-            ii += 1;
         }
         nCol = -1;
         // loop over each row - start
         while (1) {
-            errcode = sqlite3_step(pStmt);
+            // no step after a failed append - later statements would still run
+            // REVIEWED 2026-12-31: failed INSERT ... RETURNING keeps its rows,
+            // sqlite wrote them before the 1st row; undo needs a savepoint
+            errcode = sqlite3_str_errcode(str99);
+            if (errcode == SQLITE_OK) {
+                errcode = sqlite3_step(pStmt);
+            }
             if (errcode == SQLITE_DONE) {
                 errcode = SQLITE_OK;
             }
@@ -892,15 +890,12 @@ SQLMATH_API void dbExec(
                 JSBATON_ASSERT_OK();
                 break;
             }
-            // switch (responseType) - start
-            switch (responseType) {
-            case SQLITE_RESPONSETYPE_LASTVALUE:
+            if (responseType == SQLITE_RESPONSETYPE_LASTVALUE) {
                 // export last-value as json-value; nCol stays -1 here
                 sqlite3_str_reset(str99);
                 dbExecStr99AppendValue(str99, pStmt,
                     sqlite3_column_count(pStmt) - 1);
-                break;
-            default:
+            } else {
                 // insert row of column-names
                 if (nCol == -1) {
                     nCol = sqlite3_column_count(pStmt);
@@ -910,15 +905,13 @@ SQLMATH_API void dbExec(
                     // bracket table [, column [
                     sqlite3_str_append(str99, "[[", 2);
                     // loop over each column-name
-                    ii = 0;
-                    while (ii < nCol) {
+                    for (int ii = 0; ii < nCol; ii += 1) {
                         if (ii > 0) {
                             sqlite3_str_appendchar(str99, 1, ',');
                         }
                         zTmp = sqlite3_column_name(pStmt, ii);
                         str99JsonAppendText(str99, zTmp,
                             (uint32_t) strlen(zTmp));
-                        ii += 1;
                     }
                     // bracket column ]
                     sqlite3_str_appendchar(str99, 1, ']');
@@ -926,18 +919,15 @@ SQLMATH_API void dbExec(
                 // bracket row [
                 sqlite3_str_append(str99, ",\n[", 3);
                 // loop over each column-value
-                ii = 0;
-                while (ii < nCol) {
+                for (int ii = 0; ii < nCol; ii += 1) {
                     if (ii > 0) {
                         sqlite3_str_appendchar(str99, 1, ',');
                     }
                     dbExecStr99AppendValue(str99, pStmt, ii);
-                    ii += 1;
                 }
                 // bracket row ]
                 sqlite3_str_appendchar(str99, 1, ']');
             }
-            // switch (responseType) - end
         }
         // loop over each row - end
         if (nCol != -1) {
@@ -1322,7 +1312,6 @@ SQLMATH_API void jsonResultDoublearray(
     sqlite3_str_appendchar(str99, 1, ']');
     const int errcode = sqlite3_str_errcode(str99);
     if (errcode) {
-        sqlite3_str_reset(str99);
         sqlite3_result_error_code(context, errcode);
         return;
     }
@@ -1464,13 +1453,12 @@ SQLMATH_FUNC static void sql1_doublearray_jsonfrom_func(
     UNUSED_PARAMETER(argc);
     // declare var
     int errcode = 0;
+    // text, not blob - NUL-terminated, so a trailing ']' reads no further;
+    // text before bytes - as one call's arguments they crashed on oom
+    const char *json = (char *) sqlite3_value_text(argv[0]);
     // str99 - to-array
     STR99_ALLOCA(str99);
-    str99ArrayAppendJsonarray(  //
-        str99,                  // array
-        // text, not blob - NUL-terminated, so a trailing ']' reads no further
-        (char *) sqlite3_value_text(argv[0]),   // json
-        sqlite3_value_bytes(argv[0]));  // nn
+    str99ArrayAppendJsonarray(str99, json, sqlite3_value_bytes(argv[0]));
     STR99_RESULT_ERROR(str99);
     // str99 - result
     str99ResultBlob(str99, context);
@@ -1485,8 +1473,9 @@ SQLMATH_FUNC static void sql1_doublearray_jsonto_func(
 ) {
 // This function will return json-encoded-flat-array from binary-double-array.
     UNUSED_PARAMETER(argc);
-    jsonResultDoublearray(context,
-        (double *) sqlite3_value_blob(argv[0]),
+    // blob before bytes - as one call's arguments they crashed on oom
+    const double *arr = sqlite3_value_blob(argv[0]);
+    jsonResultDoublearray(context, arr,
         sqlite3_value_bytes(argv[0]) / sizeof(double));
 }
 
@@ -2340,16 +2329,19 @@ static void sql3_lgbm_predictfortable_step(
 
 // SQLMATH_FUNC sql3_lgbm_predictfortable_func - end
 
-// SQLMATH_FUNC sql2_stdev_func - start
-// r2 2026-12-18: aggregate only - no caller uses it as a window, and its
-// inverse lost a removal when the next step's value was NULL.
+// SQLMATH_FUNC sql3_stdev_func - start
+// Window again 2026-12-31: inverse removes its row at once, so NULL rows and
+// frames ending k FOLLOWING are right, unlike the pre-2026-12-18 version.
+// REVIEWED 2026-12-31, KEPT: a row far larger than the rest leaves rounding
+// error of about its square * 1e-16 in vxx after it exits, an infinite one
+// leaves NULL; exact needs a buffered frame. README warns.
 typedef struct AggStdev {
     double mxx;                 // x-mean
     double nnn;                 // number of elements
     double vxx;                 // x-M2 (sum of squared deviations from mxx)
 } AggStdev;
 
-SQLMATH_FUNC static void sql2_stdev_final(
+SQLMATH_FUNC static void sql3_stdev_value(
     sqlite3_context * context
 ) {
 // This function will aggregate elements and calculate sample-stdev.
@@ -2363,7 +2355,40 @@ SQLMATH_FUNC static void sql2_stdev_final(
         agg->nnn == 1 ? 0 : sqrt(agg->vxx / (agg->nnn - 1)));
 }
 
-static void sql2_stdev_step(
+SQLMATH_FUNC static void sql3_stdev_final(
+    sqlite3_context * context
+) {
+// This function will aggregate elements and calculate sample-stdev.
+    sql3_stdev_value(context);
+}
+
+SQLMATH_FUNC static void sql3_stdev_inverse(
+    sqlite3_context * context,
+    int argc,
+    sqlite3_value ** argv
+) {
+// This function will remove one row from the running mean and variance.
+    UNUSED_PARAMETER(argc);
+    // agg - init
+    SQLITE3_AGGREGATE_CONTEXT(AggStdev);
+    if (sqlite3_value_numeric_type(argv[0]) == SQLITE_NULL) {
+        return;
+    }
+    // agg - last row out - reset, so no rounding error is carried over
+    if (agg->nnn <= 1) {
+        memset(agg, 0, sizeof(*agg));
+        return;
+    }
+    // agg - welford - decrement agg->vxx
+    const double xx = sqlite3_value_double(argv[0]);
+    const double dx = xx - agg->mxx;
+    agg->nnn -= 1;
+    agg->mxx -= dx / agg->nnn;
+    // rounding can leave a constant frame below 0
+    agg->vxx = fmax(0, agg->vxx - dx * (xx - agg->mxx));
+}
+
+static void sql3_stdev_step(
     sqlite3_context * context,
     int argc,
     sqlite3_value ** argv
@@ -2382,7 +2407,7 @@ static void sql2_stdev_step(
     }
 }
 
-// SQLMATH_FUNC sql2_stdev_func - end
+// SQLMATH_FUNC sql3_stdev_func - end
 
 // SQLMATH_FUNC sql3_win_coinflip2_func - start
 // FOLLOWING-FRAME [measured 2026-11-10]: correct on shrinking frames,
@@ -3423,7 +3448,7 @@ int sqlite3_sqlmath_base_init(
     SQL_CREATE_FUNC2(columntype, 1, 0);
     SQL_CREATE_FUNC2(lgbm_trainfromtable, -1, 0);
     SQL_CREATE_FUNC3(lgbm_predictfortable, -1, 0);
-    SQL_CREATE_FUNC2(stdev, 1, 0);
+    SQL_CREATE_FUNC3(stdev, 1, 0);
     SQL_CREATE_FUNC3(win_coinflip2, -1, 0);
     SQL_CREATE_FUNC3(win_quantile2, -1, 0);
     SQL_CREATE_FUNC3(win_sinefit2, -1, 0);
@@ -3587,14 +3612,12 @@ static void jspromiseResolve(
         NAPI_ASSERT_FATAL(errcode == 0, "napi_create_string_utf8");
         errcode = napi_create_error(env, NULL, val, &val);
         NAPI_ASSERT_FATAL(errcode == 0, "napi_create_error");
-        errcode =
-            napi_reject_deferred(env, (void *) baton->napi_deferred, val);
-        NAPI_ASSERT_FATAL(errcode == 0, "napi_reject_deferred");
+        // (void) - both settle calls fail in a terminating worker, and a fatal
+        // assert there aborted the whole process [r5 2026-12-31]
+        (void) napi_reject_deferred(env, (void *) baton->napi_deferred, val);
     } else {
-        errcode =
-            napi_resolve_deferred(env, (void *) baton->napi_deferred,
+        (void) napi_resolve_deferred(env, (void *) baton->napi_deferred,
             (void *) baton->napi_argv);
-        NAPI_ASSERT_FATAL(errcode == 0, "napi_resolve_deferred");
     }
     // Clean up the work item associated with this run.
     errcode = napi_delete_async_work(env, (void *) baton->napi_work);
@@ -3837,9 +3860,13 @@ static PyObject *pydbCall(
     PY_ARG_PARSE(1, args, "y*", pybuf);
     //
     // Execute dbCall().
+    // REVIEWED 2026-12-31 r4, KEPT: the GIL is held, so a slow or lock-waiting
+    // query stops every python thread. Py_BEGIN_ALLOW_THREADS would let one
+    // thread db_close() what another is using.
     dbCall(baton);
     if (jsbatonGetErrmsg(baton)[0] != '\x00') {
-        PyErr_SetString(PyExc_RuntimeError, jsbatonGetErrmsg(baton));
+        // format, not set-string - it accepts utf-8 cut at SIZEOF_ERRMSG
+        PyErr_Format(PyExc_RuntimeError, "%s", jsbatonGetErrmsg(baton));
         return NULL;
     }
     Py_RETURN_NONE;
