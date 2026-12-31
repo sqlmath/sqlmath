@@ -762,7 +762,7 @@ const jslint_rgx_token = new RegExp(
     "|[(){}\\[\\],:;'\"~\\`#]" +
     "|\\?\\?=" +
 
-// PR-xxx - Bugfix - Lex 'aa?.5:0' as a ternary, not as optional-chaining.
+// PR-10 - Bugfix - Lex 'aa?.5:0' as a ternary, not as optional-chaining.
 
     "|\\?(?:\\?|\\.(?!\\d))?" +
     "|=(?:==?|>)?" +
@@ -1073,7 +1073,7 @@ function globExclude({
 
 // 1. Exclude pathnames in <pathnameList> that don't match glob-patterns in
 //    <includeList>.
-// PR-xxx - Bugfix - Match each pathname by itself. A wildcard could match a
+// PR-10 - Bugfix - Match each pathname by itself. A wildcard could match a
 // newline between joined pathnames, so '*.js' took 'aa.mjs' and lost 'bb.js'.
 
     if (includeList.length > 0) {
@@ -2580,7 +2580,7 @@ async function jslint_cli({
         let file_count = 0;
 
 // Normalize file relative to process.cwd().
-// PR-xxx - Bugfix - Print a relative path in windows too.
+// PR-10 - Bugfix - Print a relative path in windows too.
 // Only windows has separator '\'. Elsewhere, it is part of the name.
 
         file = modulePath.resolve(file) + modulePath.sep;
@@ -2604,7 +2604,7 @@ async function jslint_cli({
                 const time_start = Date.now();
                 let code;
 
-// PR-xxx - Name a subdirectory, or a symlink to one, since it is not linted.
+// PR-10 - Name a subdirectory, or a symlink to one, since it is not linted.
 
                 if (stat.isDirectory?.() && !name.startsWith(".")) {
                     console_error("jslint - skipped subdirectory " + file2);
@@ -2739,7 +2739,7 @@ async function jslint_cli({
                 /[\/|\\]jslint(?:\.[cm]?js)?$/im
             ).test(process_argv[1]) &&
 
-// PR-xxx - Bugfix - Lint when run through a symlinked path, not exit 0 unseen.
+// PR-10 - Bugfix - Lint when run through a symlinked path, not exit 0 unseen.
 // A path that does not exist, as in 'node jslint', matches nothing.
 
             (
@@ -2810,7 +2810,7 @@ async function jslint_cli({
         : file_list.filter(Boolean)
     );
 
-// PR-xxx - Lint every file given, not only the first, one at a time, so
+// PR-10 - Lint every file given, not only the first, one at a time, so
 // autofix never reads a file while an overlapping argument writes it.
 
     for (const elem of file_list) {
@@ -3243,7 +3243,7 @@ function jslint_phase2_lex(state) {
         let match;
         let opener;
 
-// PR-xxx - Bugfix - Allow a megastring inside another megastring's '${...}'.
+// PR-10 - Bugfix - Allow a megastring inside another megastring's '${...}'.
 
 // Parsing a mega literal is tricky. First create a ` token.
 
@@ -3283,7 +3283,7 @@ function jslint_phase2_lex(state) {
 
 // Lex/loop through each token inside megastring-expression `${...}`.
 
-// PR-xxx - Bugfix - Allow braces inside it, such as a function-body.
+// PR-10 - Bugfix - Allow braces inside it, such as a function-body.
 
 // test_cause:
 // ["`${{}}`", "lex_megastring", "(live)", "", 0]
@@ -3345,7 +3345,7 @@ function jslint_phase2_lex(state) {
         check_numeric_separator(prefix, column - prefix.length);
         if (prefix === ".") {
 
-// PR-xxx - Bugfix - Warn about '.5', and lint on.
+// PR-10 - Bugfix - Warn about '.5', and lint on.
 
 // test_cause:
 // [" .0", "lex_number", "expected_a_before_b", ".", 2]
@@ -3537,7 +3537,7 @@ function jslint_phase2_lex(state) {
 
         function lex_regexp_escape(escape_char_list) {
 
-// PR-xxx - Bugfix - Allow ES2018-feature property-escape '\p{...}'. Without
+// PR-10 - Bugfix - Allow ES2018-feature property-escape '\p{...}'. Without
 // flag 'u' or 'v' it is legal, but matches the letter 'p'.
 
             const property = line_source.match(/^[Pp]\{[A-Z]\w*(?:=\w+)?\}/i);
@@ -3729,7 +3729,7 @@ function jslint_phase2_lex(state) {
 // RegExp
 // Match an optional quantifier.
 
-// PR-xxx - Bugfix - Warn, not stop, on '{' that starts no quantifier, 'aa{bb}'.
+// PR-10 - Bugfix - Warn, not stop, on '{' that starts no quantifier, 'aa{bb}'.
 
                 quantifier = char;
                 if (
@@ -3874,7 +3874,7 @@ function jslint_phase2_lex(state) {
             return stop("unexpected_a", lex_regexp());
         }
 
-// PR-xxx - Bugfix - 'aa++ / bb' is a division, and 'throw /aa/' a regexp.
+// PR-10 - Bugfix - 'aa++ / bb' is a division, and 'throw /aa/' a regexp.
 
         if (
             [
@@ -4497,7 +4497,7 @@ function jslint_phase2_lex(state) {
 
 // PR-522 - A dangling '}' closes nothing, so forget the last opener. Else
 // 'let bb} = aa' marked an earlier, closed '{' as a pattern.
-// PR-xxx - Look past any unclosed '(' or '[', so '`${aa(bb}`' ends at its '}',
+// PR-10 - Look past any unclosed '(' or '[', so '`${aa(bb}`' ends at its '}',
 // but keep them, so the ')' in 'aa(bb}cc)' is not warned instead of the '}'.
 
             opener_popped = opener_stack.find(function (opener) {
@@ -6497,7 +6497,7 @@ function jslint_phase3_parse(state) {
             the_symbol?.fud_stmt &&
 
 // PR-318 - Bugfix - Fixes issues #316, #317 - dynamic-import().
-// PR-xxx - Bugfix - Allow 'import.meta' to start a statement, like
+// PR-10 - Bugfix - Allow 'import.meta' to start a statement, like
 // 'import.meta.aa();'.
 
             !(
@@ -8993,7 +8993,7 @@ function jslint_phase3_parse(state) {
 
     function stmt_unexpected() {
 
-// PR-xxx - Stop at 'class', like 'with', instead of warning about each part.
+// PR-10 - Stop at 'class', like 'with', instead of warning about each part.
 
 // test_cause:
 // [" with", "stmt_unexpected", "unexpected_a", "with", 2]
@@ -9041,7 +9041,7 @@ function jslint_phase3_parse(state) {
                     : "="
                 );
 
-// PR-xxx - Bugfix - Mark 'of' as an operator, to check space in 'of(aa)'. Beta
+// PR-10 - Bugfix - Mark 'of' as an operator, to check space in 'of(aa)'. Beta
 // then also warns a line that starts with this 'of' or '='.
 
                 the_operator.arity = "binary";
@@ -11021,7 +11021,7 @@ function jslint_phase5_whitage(state) {
             return;
         }
 
-// PR-xxx - Bugfix - Warn if closed form breaks a line, even if a comment sits
+// PR-10 - Bugfix - Warn if closed form breaks a line, even if a comment sits
 // between, or <right> starts 1 column past <left>.
 
         one_space_only();
@@ -11153,7 +11153,7 @@ function jslint_phase5_whitage(state) {
 // If left is ',' or ';', then if open, right must go at the margin, or if
 // closed, a space between.
 
-// PR-xxx - Bugfix - Check space after ';' in 1-line for-header.
+// PR-10 - Bugfix - Check space after ';' in 1-line for-header.
 
         if (left.id === "," || left.id === ";") {
             if (!open || closer === "]") {
@@ -11172,7 +11172,7 @@ function jslint_phase5_whitage(state) {
                 return;
             }
 
-// PR-xxx - Bugfix - Check the margin of an item after ',' in open form, lost in
+// PR-10 - Bugfix - Check the margin of an item after ',' in open form, lost in
 // commit ea37abb5.
 
 // test_cause:
@@ -11211,7 +11211,7 @@ function jslint_phase5_whitage(state) {
                 return;
             }
 
-// PR-xxx - Allow a ternary on 1 line in parens, e.g. '(aa ? bb : cc)'.
+// PR-10 - Allow a ternary on 1 line in parens, e.g. '(aa ? bb : cc)'.
 
             if (left.line !== right.line) {
 
@@ -11329,7 +11329,7 @@ function jslint_phase5_whitage(state) {
             (left.arity === "statement" && right.id !== ";")
         ) {
 
-// PR-xxx - Bugfix - Warn if not 1 space before 'from' and 'of', and after 'of'
+// PR-10 - Bugfix - Warn if not 1 space before 'from' and 'of', and after 'of'
 // and 'with', e.g. '{aa}from', '[aa]of', 'of[aa]', 'with{'.
 
 // test_cause:
